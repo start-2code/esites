@@ -81,6 +81,17 @@ export function PortfolioFallbackVisual({ project }: { project: PortfolioProject
     );
   }
 
+  if (!project.customTheme) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 p-6 text-center text-slate-500">
+        <span className="font-display text-lg font-semibold text-slate-700">
+          {project.title || 'New project'}
+        </span>
+        <span className="text-xs">Add a preview image in the editor.</span>
+      </div>
+    );
+  }
+
   // Celtic Bengals fallback showcase
   return (
     <div className="flex h-full w-full flex-col justify-between bg-[#1B1917] p-5 text-[#F5F5F4] sm:p-6">

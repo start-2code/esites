@@ -274,7 +274,10 @@ export function ServicesAndAiSection({ onSelectProject }: ServicesAndAiSectionPr
                       <EditableMedia
                         src={service.image}
                         alt={service.imageAlt}
-                        defaultSrc={DEFAULT_SITE_CONTENT.services.featured[idx]?.image}
+                        defaultSrc={
+                          DEFAULT_SITE_CONTENT.services.featured.find((item) => item.id === service.id)
+                            ?.image
+                        }
                         onChangeSrc={(nextSrc) =>
                           updateContent((p) => ({
                             ...p,

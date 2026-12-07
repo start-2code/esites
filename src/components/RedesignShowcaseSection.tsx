@@ -10,6 +10,15 @@ interface RedesignShowcaseSectionProps {
 }
 
 function LegacyBeforeMockup({ item }: { item: RedesignComparison }) {
+  if (item.legacyTheme === 'blank') {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 p-6 text-center text-slate-500">
+        <span className="text-sm font-semibold">Before image not added</span>
+        <span className="text-xs">Upload an image in the editor to show this comparison.</span>
+      </div>
+    );
+  }
+
   if (item.legacyTheme === 'trades') {
     return (
       <div className="flex h-full w-full flex-col justify-between bg-[#D8DCE3] p-4 font-sans text-[#1E293B] select-none sm:p-6">
@@ -157,7 +166,9 @@ export function RedesignShowcaseSection({ onSelectProject }: RedesignShowcaseSec
 
   const safeIdx = selectedIdx < items.length ? selectedIdx : 0;
   const active = items[safeIdx];
-  const defaultItem = DEFAULT_SITE_CONTENT.redesignShowcase.items[safeIdx];
+  const defaultItem = DEFAULT_SITE_CONTENT.redesignShowcase.items.find(
+    (item) => item.id === active?.id,
+  );
 
   const updatePercentFromClientX = (clientX: number) => {
     const el = containerRef.current;
@@ -402,12 +413,18 @@ export function RedesignShowcaseSection({ onSelectProject }: RedesignShowcaseSec
                   className="absolute inset-0 overflow-hidden"
                   style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
                 >
-                  <img
-                    src={active.afterImage}
-                    alt={`${active.clientLabel} after redesign`}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
+                  {active.afterImage ? (
+                    <img
+                      src={active.afterImage}
+                      alt={`${active.clientLabel} after redesign`}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm font-medium text-slate-500">
+                      Add an after image in the editor
+                    </div>
+                  )}
                 </div>
 
                 {/* Corner Labels */}

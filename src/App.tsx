@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { ClerkProvider, SignIn, SignUp } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
@@ -12,7 +12,6 @@ import { SiteContentProvider, useSiteContent } from './context/SiteContentContex
 import { HeroSection } from './components/HeroSection';
 import { RedesignShowcaseSection } from './components/RedesignShowcaseSection';
 import { ServicesAndAiSection } from './components/ServicesAndAiSection';
-import { SiteEditorDrawer } from './components/SiteEditorDrawer';
 import { SiteHeader } from './components/SiteHeader';
 import { WorkProcessFaqContact } from './components/WorkProcessFaqContact';
 
@@ -22,6 +21,10 @@ const clerkPubKey = publishableKeyFromHost(
   import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
 );
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const SiteEditorDrawer = lazy(async () => {
+  const module = await import('./components/SiteEditorDrawer');
+  return { default: module.SiteEditorDrawer };
+});
 
 if (!clerkPubKey) {
   throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY.');
@@ -78,7 +81,7 @@ const clerkAppearance = {
 
 function EsitesLanding() {
   const [selectedProjectType, setSelectedProjectType] = useState('');
-  const { storageWarning, clearStorageWarning } = useSiteContent();
+  const { storageWarning, clearStorageWarning, editorOpen } = useSiteContent();
 
   const handleSelectProject = (projectType: string) => {
     setSelectedProjectType(projectType);
@@ -120,7 +123,11 @@ function EsitesLanding() {
         />
       </main>
 
-      <SiteEditorDrawer />
+      {editorOpen && (
+        <Suspense fallback={null}>
+          <SiteEditorDrawer />
+        </Suspense>
+      )}
     </div>
   );
 }

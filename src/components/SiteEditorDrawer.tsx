@@ -10,6 +10,16 @@ import {
 } from 'lucide-react';
 import { type EditorTab, useSiteContent } from '../context/SiteContentContext';
 import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
+import type {
+  AdditionalService,
+  AiPillar,
+  AiUseCase,
+  FaqItem,
+  PortfolioProject,
+  ProcessStep,
+  RedesignComparison,
+  ServiceOffering,
+} from '../types/siteContent';
 import { readAndOptimizeImage } from '../utils/imageUpload';
 
 const TABS: { id: EditorTab; label: string }[] = [
@@ -21,6 +31,46 @@ const TABS: { id: EditorTab; label: string }[] = [
   { id: 'export', label: 'Backup / Reset' },
   { id: 'adminRequests', label: 'Admin requests' },
 ];
+
+function createCardId(prefix: string) {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+function AddCardButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#011962] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF]"
+    >
+      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
+
+function DeleteCardButton({
+  label,
+  onDelete,
+}: {
+  label: string;
+  onDelete: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Delete ${label}`}
+      onClick={() => {
+        if (window.confirm(`Delete “${label}”? It will be removed from the public site.`)) {
+          onDelete();
+        }
+      }}
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+    >
+      <Trash2 className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+}
 
 function ImageFieldControl({
   label,
@@ -493,67 +543,255 @@ export function SiteEditorDrawer() {
 
           {editorTab === 'services' && (
             <div className="space-y-5">
-              <h3 className="font-display text-base font-bold text-[#0F172A]">
-                Featured Website Services
-              </h3>
-              {content.services.featured.map((srv, idx) => (
-                <div key={srv.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
-                  <label className="block text-xs font-medium text-[#475569]">
-                    Title
-                    <input
-                      type="text"
-                      value={srv.title}
-                      onChange={(e) =>
-                        updateContent((p) => ({
+              <section className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    Featured Website Services ({content.services.featured.length})
+                  </h3>
+                  <AddCardButton
+                    label="Add service"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const service: ServiceOffering = {
+                          id: createCardId('service'),
+                          indexLabel: 'New service',
+                          title: 'New service',
+                          description: '',
+                          bullets: [],
+                          ctaLabel: 'Request a quote',
+                          projectOption: 'New website',
+                          caption: 'Website design preview',
+                          image: '',
+                          imageAlt: '',
+                        };
+                        return {
                           ...p,
                           services: {
                             ...p.services,
-                            featured: p.services.featured.map((s, i) =>
-                              i === idx ? { ...s, title: e.target.value } : s
-                            ),
+                            featured: [...p.services.featured, service],
                           },
-                        }))
-                      }
-                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-[#475569]">
-                    Description
-                    <textarea
-                      rows={3}
-                      value={srv.description}
-                      onChange={(e) =>
-                        updateContent((p) => ({
-                          ...p,
-                          services: {
-                            ...p.services,
-                            featured: p.services.featured.map((s, i) =>
-                              i === idx ? { ...s, description: e.target.value } : s
-                            ),
-                          },
-                        }))
-                      }
-                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
-                    />
-                  </label>
-                  <ImageFieldControl
-                    label={`${srv.indexLabel} Preview Image`}
-                    value={srv.image}
-                    defaultValue={DEFAULT_SITE_CONTENT.services.featured[idx]?.image}
-                    onChange={(val) =>
-                      updateContent((p) => ({
-                        ...p,
-                        services: {
-                          ...p.services,
-                          featured: p.services.featured.map((s, i) =>
-                            i === idx ? { ...s, image: val } : s
-                          ),
-                        },
-                      }))
+                        };
+                      })
                     }
                   />
                 </div>
-              ))}
+
+                {content.services.featured.map((srv) => (
+                  <div key={srv.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#475569]">{srv.title || 'New service'}</p>
+                      <DeleteCardButton
+                        label={srv.title || 'service'}
+                        onDelete={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            services: {
+                              ...p.services,
+                              featured: p.services.featured.filter((item) => item.id !== srv.id),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-medium text-[#475569]">
+                        Card label
+                        <input
+                          type="text"
+                          value={srv.indexLabel}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              services: {
+                                ...p.services,
+                                featured: p.services.featured.map((item) =>
+                                  item.id === srv.id ? { ...item, indexLabel: e.target.value } : item
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium text-[#475569]">
+                        Title
+                        <input
+                          type="text"
+                          value={srv.title}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              services: {
+                                ...p.services,
+                                featured: p.services.featured.map((item) =>
+                                  item.id === srv.id ? { ...item, title: e.target.value } : item
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                        />
+                      </label>
+                    </div>
+                    <label className="block text-xs font-medium text-[#475569]">
+                      Description
+                      <textarea
+                        rows={3}
+                        value={srv.description}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            services: {
+                              ...p.services,
+                              featured: p.services.featured.map((item) =>
+                                item.id === srv.id ? { ...item, description: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-medium text-[#475569]">
+                        Button label
+                        <input
+                          type="text"
+                          value={srv.ctaLabel}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              services: {
+                                ...p.services,
+                                featured: p.services.featured.map((item) =>
+                                  item.id === srv.id ? { ...item, ctaLabel: e.target.value } : item
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium text-[#475569]">
+                        Enquiry project type
+                        <input
+                          type="text"
+                          value={srv.projectOption}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              services: {
+                                ...p.services,
+                                featured: p.services.featured.map((item) =>
+                                  item.id === srv.id ? { ...item, projectOption: e.target.value } : item
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                        />
+                      </label>
+                    </div>
+                    <ImageFieldControl
+                      label={`${srv.indexLabel || 'Service'} preview image`}
+                      value={srv.image}
+                      defaultValue={DEFAULT_SITE_CONTENT.services.featured.find((item) => item.id === srv.id)?.image}
+                      onChange={(val) =>
+                        updateContent((p) => ({
+                          ...p,
+                          services: {
+                            ...p.services,
+                            featured: p.services.featured.map((item) =>
+                              item.id === srv.id ? { ...item, image: val } : item
+                            ),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </section>
+
+              <section className="space-y-4 border-t border-slate-200 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    Additional Services ({content.services.additionalItems.length})
+                  </h3>
+                  <AddCardButton
+                    label="Add additional service"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const service: AdditionalService = {
+                          id: createCardId('additional-service'),
+                          title: 'New service',
+                          description: '',
+                        };
+                        return {
+                          ...p,
+                          services: {
+                            ...p.services,
+                            additionalItems: [...p.services.additionalItems, service],
+                          },
+                        };
+                      })
+                    }
+                  />
+                </div>
+                {content.services.additionalItems.map((service) => (
+                  <div key={service.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        aria-label="Additional service title"
+                        value={service.title}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            services: {
+                              ...p.services,
+                              additionalItems: p.services.additionalItems.map((item) =>
+                                item.id === service.id ? { ...item, title: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+                      />
+                      <DeleteCardButton
+                        label={service.title || 'additional service'}
+                        onDelete={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            services: {
+                              ...p.services,
+                              additionalItems: p.services.additionalItems.filter(
+                                (item) => item.id !== service.id
+                              ),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      aria-label="Additional service description"
+                      value={service.description}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          services: {
+                            ...p.services,
+                            additionalItems: p.services.additionalItems.map((item) =>
+                              item.id === service.id ? { ...item, description: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                  </div>
+                ))}
+              </section>
             </div>
           )}
 
@@ -617,36 +855,111 @@ export function SiteEditorDrawer() {
                 }
               />
 
-              <div className="space-y-3 pt-2">
-                <p className="text-xs font-semibold text-[#0F172A]">AI Service Pillars</p>
-                {content.aiSection.pillars.map((pillar, idx) => (
-                  <div key={pillar.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
-                    <input
-                      type="text"
-                      value={pillar.title}
-                      onChange={(e) =>
-                        updateContent((p) => ({
+              <section className="space-y-3 border-t border-slate-200 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold text-[#0F172A]">
+                    AI Service Pillars ({content.aiSection.pillars.length})
+                  </p>
+                  <AddCardButton
+                    label="Add pillar"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const pillar: AiPillar = {
+                          id: createCardId('ai-pillar'),
+                          number: `${String(p.aiSection.pillars.length + 1).padStart(2, '0')}.`,
+                          title: 'New pillar',
+                          description: '',
+                          deliverable: '',
+                        };
+                        return {
                           ...p,
                           aiSection: {
                             ...p.aiSection,
-                            pillars: p.aiSection.pillars.map((item, i) =>
-                              i === idx ? { ...item, title: e.target.value } : item
-                            ),
+                            pillars: [...p.aiSection.pillars, pillar],
                           },
-                        }))
-                      }
-                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
-                    />
+                        };
+                      })
+                    }
+                  />
+                </div>
+                {content.aiSection.pillars.map((pillar) => (
+                  <div key={pillar.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        aria-label="AI pillar number"
+                        value={pillar.number}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              pillars: p.aiSection.pillars.map((item) =>
+                                item.id === pillar.id ? { ...item, number: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="w-20 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="AI pillar title"
+                        value={pillar.title}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              pillars: p.aiSection.pillars.map((item) =>
+                                item.id === pillar.id ? { ...item, title: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+                      />
+                      <DeleteCardButton
+                        label={pillar.title || 'AI pillar'}
+                        onDelete={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              pillars: p.aiSection.pillars.filter((item) => item.id !== pillar.id),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
                     <textarea
                       rows={2}
+                      aria-label="AI pillar description"
                       value={pillar.description}
                       onChange={(e) =>
                         updateContent((p) => ({
                           ...p,
                           aiSection: {
                             ...p.aiSection,
-                            pillars: p.aiSection.pillars.map((item, i) =>
-                              i === idx ? { ...item, description: e.target.value } : item
+                            pillars: p.aiSection.pillars.map((item) =>
+                              item.id === pillar.id ? { ...item, description: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                    <input
+                      type="text"
+                      aria-label="AI pillar deliverable"
+                      value={pillar.deliverable}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            pillars: p.aiSection.pillars.map((item) =>
+                              item.id === pillar.id ? { ...item, deliverable: e.target.value } : item
                             ),
                           },
                         }))
@@ -655,17 +968,215 @@ export function SiteEditorDrawer() {
                     />
                   </div>
                 ))}
-              </div>
+              </section>
+
+              <section className="space-y-3 border-t border-slate-200 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold text-[#0F172A]">
+                    AI Sector Examples ({content.aiSection.useCases.length})
+                  </p>
+                  <AddCardButton
+                    label="Add sector example"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const useCase: AiUseCase = {
+                          id: createCardId('ai-example'),
+                          sector: 'New sector',
+                          workflowTitle: 'New workflow example',
+                          beforeText: '',
+                          afterText: '',
+                          toolBuilt: '',
+                          savingSummary: '',
+                        };
+                        return {
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            useCases: [...p.aiSection.useCases, useCase],
+                          },
+                        };
+                      })
+                    }
+                  />
+                </div>
+                {content.aiSection.useCases.map((useCase) => (
+                  <div key={useCase.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        aria-label="Sector name"
+                        value={useCase.sector}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              useCases: p.aiSection.useCases.map((item) =>
+                                item.id === useCase.id ? { ...item, sector: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+                      />
+                      <DeleteCardButton
+                        label={useCase.sector || 'sector example'}
+                        onDelete={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              useCases: p.aiSection.useCases.filter((item) => item.id !== useCase.id),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      aria-label="Workflow title"
+                      value={useCase.workflowTitle}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            useCases: p.aiSection.useCases.map((item) =>
+                              item.id === useCase.id
+                                ? { ...item, workflowTitle: e.target.value }
+                                : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                    />
+                    <textarea
+                      rows={2}
+                      aria-label="Before example"
+                      value={useCase.beforeText}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            useCases: p.aiSection.useCases.map((item) =>
+                              item.id === useCase.id ? { ...item, beforeText: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                    <textarea
+                      rows={2}
+                      aria-label="After example"
+                      value={useCase.afterText}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            useCases: p.aiSection.useCases.map((item) =>
+                              item.id === useCase.id ? { ...item, afterText: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        aria-label="Tool built"
+                        value={useCase.toolBuilt}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              useCases: p.aiSection.useCases.map((item) =>
+                                item.id === useCase.id ? { ...item, toolBuilt: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Time-saving summary"
+                        value={useCase.savingSummary}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            aiSection: {
+                              ...p.aiSection,
+                              useCases: p.aiSection.useCases.map((item) =>
+                                item.id === useCase.id
+                                  ? { ...item, savingSummary: e.target.value }
+                                  : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </section>
             </div>
           )}
 
           {editorTab === 'work' && (
             <div className="space-y-4">
-              <h3 className="font-display text-base font-bold text-[#0F172A]">
-                Website Previews ({content.work.projects.length})
-              </h3>
-              {content.work.projects.map((proj, idx) => (
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                  Website Previews ({content.work.projects.length})
+                </h3>
+                <AddCardButton
+                  label="Add project"
+                  onClick={() =>
+                    updateContent((p) => {
+                      const project: PortfolioProject = {
+                        id: createCardId('project'),
+                        category: 'Business',
+                        eyebrow: 'Website preview',
+                        title: 'New project',
+                        description: '',
+                        previewImage: '',
+                        fullImage: '',
+                        imageAlt: 'Website preview',
+                        linkLabel: 'View full layout',
+                      };
+                      return {
+                        ...p,
+                        work: { ...p.work, projects: [...p.work.projects, project] },
+                      };
+                    })
+                  }
+                />
+              </div>
+              {content.work.projects.map((proj) => (
                 <div key={proj.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="flex-1 text-xs font-semibold text-slate-600">
+                      {proj.title || 'New project'}
+                    </span>
+                    <DeleteCardButton
+                      label={proj.title || 'project'}
+                      onDelete={() =>
+                        updateContent((p) => ({
+                          ...p,
+                          work: {
+                            ...p.work,
+                            projects: p.work.projects.filter((item) => item.id !== proj.id),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <label className="text-xs font-medium text-[#475569]">
                       Project Title
@@ -677,8 +1188,8 @@ export function SiteEditorDrawer() {
                             ...p,
                             work: {
                               ...p.work,
-                              projects: p.work.projects.map((item, i) =>
-                                i === idx ? { ...item, title: e.target.value } : item
+                                projects: p.work.projects.map((item) =>
+                                  item.id === proj.id ? { ...item, title: e.target.value } : item
                               ),
                             },
                           }))
@@ -696,8 +1207,8 @@ export function SiteEditorDrawer() {
                             ...p,
                             work: {
                               ...p.work,
-                              projects: p.work.projects.map((item, i) =>
-                                i === idx ? { ...item, eyebrow: e.target.value } : item
+                                projects: p.work.projects.map((item) =>
+                                  item.id === proj.id ? { ...item, eyebrow: e.target.value } : item
                               ),
                             },
                           }))
@@ -706,6 +1217,33 @@ export function SiteEditorDrawer() {
                       />
                     </label>
                   </div>
+                  <label className="block text-xs font-medium text-[#475569]">
+                    Category
+                    <select
+                      value={proj.category}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          work: {
+                            ...p.work,
+                            projects: p.work.projects.map((item) =>
+                              item.id === proj.id
+                                ? {
+                                    ...item,
+                                    category: e.target.value as PortfolioProject['category'],
+                                  }
+                                : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                    >
+                      <option value="Business">Business</option>
+                      <option value="Professional">Professional</option>
+                      <option value="Specialist">Specialist</option>
+                    </select>
+                  </label>
 
                   <label className="block text-xs font-medium text-[#475569]">
                     Summary
@@ -717,8 +1255,8 @@ export function SiteEditorDrawer() {
                           ...p,
                           work: {
                             ...p.work,
-                            projects: p.work.projects.map((item, i) =>
-                              i === idx ? { ...item, description: e.target.value } : item
+                              projects: p.work.projects.map((item) =>
+                                item.id === proj.id ? { ...item, description: e.target.value } : item
                             ),
                           },
                         }))
@@ -727,17 +1265,61 @@ export function SiteEditorDrawer() {
                     />
                   </label>
 
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-[#475569]">
+                      Image description
+                      <input
+                        type="text"
+                        value={proj.imageAlt}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            work: {
+                              ...p.work,
+                              projects: p.work.projects.map((item) =>
+                                item.id === proj.id ? { ...item, imageAlt: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-[#475569]">
+                      Link button label
+                      <input
+                        type="text"
+                        value={proj.linkLabel}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            work: {
+                              ...p.work,
+                              projects: p.work.projects.map((item) =>
+                                item.id === proj.id ? { ...item, linkLabel: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                  </div>
+
                   <ImageFieldControl
                     label={`${proj.title} Preview Image`}
                     value={proj.previewImage}
-                    defaultValue={DEFAULT_SITE_CONTENT.work.projects[idx]?.previewImage ?? ''}
+                    defaultValue={
+                      DEFAULT_SITE_CONTENT.work.projects.find((item) => item.id === proj.id)
+                        ?.previewImage ?? ''
+                    }
                     onChange={(val) =>
                       updateContent((p) => ({
                         ...p,
                         work: {
                           ...p.work,
-                          projects: p.work.projects.map((item, i) =>
-                            i === idx
+                          projects: p.work.projects.map((item) =>
+                            item.id === proj.id
                               ? { ...item, previewImage: val, fullImage: val }
                               : item
                           ),
@@ -749,11 +1331,56 @@ export function SiteEditorDrawer() {
               ))}
 
               <div className="border-t border-slate-200 pt-5 space-y-4">
-                <h3 className="font-display text-base font-bold text-[#0F172A]">
-                  Before &amp; After Redesign Comparisons ({content.redesignShowcase.items.length})
-                </h3>
-                {content.redesignShowcase.items.map((item, idx) => (
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    Before &amp; After Redesigns ({content.redesignShowcase.items.length})
+                  </h3>
+                  <AddCardButton
+                    label="Add redesign"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const item: RedesignComparison = {
+                          id: createCardId('redesign'),
+                          clientLabel: 'New project',
+                          sector: 'New sector',
+                          headline: 'New redesign',
+                          summary: '',
+                          beforeNotes: [],
+                          afterNotes: [],
+                          beforeImage: '',
+                          afterImage: '',
+                          legacyTheme: 'blank',
+                        };
+                        return {
+                          ...p,
+                          redesignShowcase: {
+                            ...p.redesignShowcase,
+                            items: [...p.redesignShowcase.items, item],
+                          },
+                        };
+                      })
+                    }
+                  />
+                </div>
+                {content.redesignShowcase.items.map((item) => (
                   <div key={item.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-slate-600">
+                        {item.clientLabel || 'New project'}
+                      </p>
+                      <DeleteCardButton
+                        label={item.clientLabel || 'redesign'}
+                        onDelete={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            redesignShowcase: {
+                              ...p.redesignShowcase,
+                              items: p.redesignShowcase.items.filter((entry) => entry.id !== item.id),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <label className="text-xs font-medium text-[#475569]">
                         Client Name
@@ -765,8 +1392,10 @@ export function SiteEditorDrawer() {
                               ...p,
                               redesignShowcase: {
                                 ...p.redesignShowcase,
-                                items: p.redesignShowcase.items.map((r, i) =>
-                                  i === idx ? { ...r, clientLabel: e.target.value } : r
+                                items: p.redesignShowcase.items.map((entry) =>
+                                  entry.id === item.id
+                                    ? { ...entry, clientLabel: e.target.value }
+                                    : entry
                                 ),
                               },
                             }))
@@ -775,17 +1404,19 @@ export function SiteEditorDrawer() {
                         />
                       </label>
                       <label className="text-xs font-medium text-[#475569]">
-                        Headline
+                        Sector
                         <input
                           type="text"
-                          value={item.headline}
+                          value={item.sector}
                           onChange={(e) =>
                             updateContent((p) => ({
                               ...p,
                               redesignShowcase: {
                                 ...p.redesignShowcase,
-                                items: p.redesignShowcase.items.map((r, i) =>
-                                  i === idx ? { ...r, headline: e.target.value } : r
+                                items: p.redesignShowcase.items.map((entry) =>
+                                  entry.id === item.id
+                                    ? { ...entry, sector: e.target.value }
+                                    : entry
                                 ),
                               },
                             }))
@@ -794,17 +1425,140 @@ export function SiteEditorDrawer() {
                         />
                       </label>
                     </div>
+                    <label className="block text-xs font-medium text-[#475569]">
+                      Headline
+                      <input
+                        type="text"
+                        value={item.headline}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            redesignShowcase: {
+                              ...p.redesignShowcase,
+                              items: p.redesignShowcase.items.map((entry) =>
+                                entry.id === item.id
+                                  ? { ...entry, headline: e.target.value }
+                                  : entry
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                    <label className="block text-xs font-medium text-[#475569]">
+                      Summary
+                      <textarea
+                        rows={3}
+                        value={item.summary}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            redesignShowcase: {
+                              ...p.redesignShowcase,
+                              items: p.redesignShowcase.items.map((entry) =>
+                                entry.id === item.id
+                                  ? { ...entry, summary: e.target.value }
+                                  : entry
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-[#475569]">
+                        Before notes, one per line
+                        <textarea
+                          rows={3}
+                          value={item.beforeNotes.join('\n')}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              redesignShowcase: {
+                                ...p.redesignShowcase,
+                                items: p.redesignShowcase.items.map((entry) =>
+                                  entry.id === item.id
+                                    ? {
+                                        ...entry,
+                                        beforeNotes: e.target.value.split('\n').filter(Boolean),
+                                      }
+                                    : entry
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-[#475569]">
+                        After notes, one per line
+                        <textarea
+                          rows={3}
+                          value={item.afterNotes.join('\n')}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              redesignShowcase: {
+                                ...p.redesignShowcase,
+                                items: p.redesignShowcase.items.map((entry) =>
+                                  entry.id === item.id
+                                    ? {
+                                        ...entry,
+                                        afterNotes: e.target.value.split('\n').filter(Boolean),
+                                      }
+                                    : entry
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                        />
+                      </label>
+                    </div>
+                    <label className="block text-xs font-medium text-[#475569]">
+                      Before preview style when no image is set
+                      <select
+                        value={item.legacyTheme}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            redesignShowcase: {
+                              ...p.redesignShowcase,
+                              items: p.redesignShowcase.items.map((entry) =>
+                                entry.id === item.id
+                                  ? {
+                                      ...entry,
+                                      legacyTheme: e.target.value as RedesignComparison['legacyTheme'],
+                                    }
+                                  : entry
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                      >
+                        <option value="blank">Blank placeholder</option>
+                        <option value="trades">Trades</option>
+                        <option value="advisory">Advisory</option>
+                        <option value="studio">Studio</option>
+                      </select>
+                    </label>
                     <ImageFieldControl
                       label={`${item.clientLabel} — BEFORE Image`}
                       value={item.beforeImage}
-                      defaultValue={DEFAULT_SITE_CONTENT.redesignShowcase.items[idx]?.beforeImage ?? ''}
+                      defaultValue={
+                        DEFAULT_SITE_CONTENT.redesignShowcase.items.find((entry) => entry.id === item.id)
+                          ?.beforeImage ?? ''
+                      }
                       onChange={(val) =>
                         updateContent((p) => ({
                           ...p,
                           redesignShowcase: {
                             ...p.redesignShowcase,
-                            items: p.redesignShowcase.items.map((r, i) =>
-                              i === idx ? { ...r, beforeImage: val } : r
+                            items: p.redesignShowcase.items.map((entry) =>
+                              entry.id === item.id ? { ...entry, beforeImage: val } : entry
                             ),
                           },
                         }))
@@ -813,14 +1567,17 @@ export function SiteEditorDrawer() {
                     <ImageFieldControl
                       label={`${item.clientLabel} — AFTER Image`}
                       value={item.afterImage}
-                      defaultValue={DEFAULT_SITE_CONTENT.redesignShowcase.items[idx]?.afterImage ?? ''}
+                      defaultValue={
+                        DEFAULT_SITE_CONTENT.redesignShowcase.items.find((entry) => entry.id === item.id)
+                          ?.afterImage ?? ''
+                      }
                       onChange={(val) =>
                         updateContent((p) => ({
                           ...p,
                           redesignShowcase: {
                             ...p.redesignShowcase,
-                            items: p.redesignShowcase.items.map((r, i) =>
-                              i === idx ? { ...r, afterImage: val } : r
+                            items: p.redesignShowcase.items.map((entry) =>
+                              entry.id === item.id ? { ...entry, afterImage: val } : entry
                             ),
                           },
                         }))
@@ -834,82 +1591,90 @@ export function SiteEditorDrawer() {
 
           {editorTab === 'process' && (
             <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-bold text-[#0F172A]">
-                  FAQs ({content.faqs.items.length})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateContent((p) => ({
-                      ...p,
-                      faqs: {
-                        ...p.faqs,
-                        items: [
-                          ...p.faqs.items,
-                          {
-                            id: `faq-${Date.now()}`,
-                            question: 'New question',
-                            answer: 'Add your answer here.',
-                          },
-                        ],
-                      },
-                    }))
-                  }
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#011962] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF]"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add FAQ
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {content.faqs.items.map((faq, idx) => (
-                  <div key={faq.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    Process Steps ({content.process.steps.length})
+                  </h3>
+                  <AddCardButton
+                    label="Add step"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const step: ProcessStep = {
+                          id: createCardId('process-step'),
+                          number: String(p.process.steps.length + 1).padStart(2, '0'),
+                          title: 'New process step',
+                          description: '',
+                        };
+                        return {
+                          ...p,
+                          process: { ...p.process, steps: [...p.process.steps, step] },
+                        };
+                      })
+                    }
+                  />
+                </div>
+                {content.process.steps.map((step) => (
+                  <div key={step.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
-                        value={faq.question}
+                        aria-label="Process step number"
+                        value={step.number}
                         onChange={(e) =>
                           updateContent((p) => ({
                             ...p,
-                            faqs: {
-                              ...p.faqs,
-                              items: p.faqs.items.map((f, i) =>
-                                i === idx ? { ...f, question: e.target.value } : f
+                            process: {
+                              ...p.process,
+                              steps: p.process.steps.map((item) =>
+                                item.id === step.id ? { ...item, number: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="w-20 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Process step title"
+                        value={step.title}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            process: {
+                              ...p.process,
+                              steps: p.process.steps.map((item) =>
+                                item.id === step.id ? { ...item, title: e.target.value } : item
                               ),
                             },
                           }))
                         }
                         className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
                       />
-                      <button
-                        type="button"
-                        aria-label="Delete FAQ"
-                        onClick={() =>
+                      <DeleteCardButton
+                        label={step.title || 'process step'}
+                        onDelete={() =>
                           updateContent((p) => ({
                             ...p,
-                            faqs: {
-                              ...p.faqs,
-                              items: p.faqs.items.filter((f) => f.id !== faq.id),
+                            process: {
+                              ...p.process,
+                              steps: p.process.steps.filter((item) => item.id !== step.id),
                             },
                           }))
                         }
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      />
                     </div>
                     <textarea
                       rows={2}
-                      value={faq.answer}
+                      aria-label="Process step description"
+                      value={step.description}
                       onChange={(e) =>
                         updateContent((p) => ({
                           ...p,
-                          faqs: {
-                            ...p.faqs,
-                            items: p.faqs.items.map((f, i) =>
-                              i === idx ? { ...f, answer: e.target.value } : f
+                          process: {
+                            ...p.process,
+                            steps: p.process.steps.map((item) =>
+                              item.id === step.id ? { ...item, description: e.target.value } : item
                             ),
                           },
                         }))
@@ -918,7 +1683,84 @@ export function SiteEditorDrawer() {
                     />
                   </div>
                 ))}
-              </div>
+              </section>
+
+              <section className="space-y-3 border-t border-slate-200 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    FAQs ({content.faqs.items.length})
+                  </h3>
+                  <AddCardButton
+                    label="Add FAQ"
+                    onClick={() =>
+                      updateContent((p) => {
+                        const faq: FaqItem = {
+                          id: createCardId('faq'),
+                          question: 'New question',
+                          answer: '',
+                        };
+                        return {
+                          ...p,
+                          faqs: { ...p.faqs, items: [...p.faqs.items, faq] },
+                        };
+                      })
+                    }
+                  />
+                </div>
+
+                {content.faqs.items.map((faq) => (
+                  <div key={faq.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        aria-label="FAQ question"
+                        value={faq.question}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            faqs: {
+                              ...p.faqs,
+                              items: p.faqs.items.map((item) =>
+                                item.id === faq.id ? { ...item, question: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+                      />
+                      <DeleteCardButton
+                        label={faq.question || 'FAQ'}
+                        onDelete={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            faqs: {
+                              ...p.faqs,
+                              items: p.faqs.items.filter((item) => item.id !== faq.id),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      aria-label="FAQ answer"
+                      value={faq.answer}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          faqs: {
+                            ...p.faqs,
+                            items: p.faqs.items.map((item) =>
+                              item.id === faq.id ? { ...item, answer: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                  </div>
+                ))}
+              </section>
             </div>
           )}
 

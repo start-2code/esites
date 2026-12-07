@@ -65,7 +65,7 @@ export interface RedesignComparison {
   afterNotes: string[];
   beforeImage: string;
   afterImage: string;
-  legacyTheme: 'trades' | 'advisory' | 'studio';
+  legacyTheme: 'trades' | 'advisory' | 'studio' | 'blank';
 }
 
 export interface PortfolioProject {

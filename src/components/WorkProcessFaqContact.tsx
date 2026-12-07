@@ -181,8 +181,9 @@ export function WorkProcessFaqContact({
 
           <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
             {filteredProjects.map((project) => {
-              const originalIndex = content.work.projects.findIndex((p) => p.id === project.id);
-              const defaultProj = DEFAULT_SITE_CONTENT.work.projects[originalIndex];
+              const defaultProj = DEFAULT_SITE_CONTENT.work.projects.find(
+                (item) => item.id === project.id,
+              );
 
               return (
                 <article
