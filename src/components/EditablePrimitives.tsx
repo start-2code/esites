@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ImagePlus, Link2, Pencil, RotateCcw, Upload, X } from 'lucide-react';
 import { useSiteContent } from '../context/SiteContentContext';
 import { readAndOptimizeImage } from '../utils/imageUpload';
@@ -162,15 +162,18 @@ export function EditableMedia({
   const { editMode } = useSiteContent();
   const [imgError, setImgError] = useState(false);
   const [loadedSrc, setLoadedSrc] = useState(src);
+  const activeSrcRef = useRef(src);
   const [panelOpen, setPanelOpen] = useState(false);
   const [urlInput, setUrlInput] = useState(src);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    activeSrcRef.current = src;
     setImgError(false);
     setUrlInput(src);
+    setLoadedSrc((current) => (current === src ? current : ''));
   }, [src]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -210,9 +213,13 @@ export function EditableMedia({
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
-          onLoad={() => setLoadedSrc(src)}
-          onError={() => setImgError(true)}
-          className={`h-full w-full object-cover transition-opacity duration-150 ${
+          onLoad={() => {
+            if (activeSrcRef.current === src) setLoadedSrc(src);
+          }}
+          onError={() => {
+            if (activeSrcRef.current === src) setImgError(true);
+          }}
+          className={`h-full w-full object-cover ${
             loadedSrc === src ? 'opacity-100' : 'opacity-0'
           }`}
         />

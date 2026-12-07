@@ -16,6 +16,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
     editorOpen,
     setEditMode,
     setEditorOpen,
+    setEditorTab,
     updateContent,
   } = useSiteContent();
   const slides = content.heroSlides;
@@ -256,7 +257,20 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
             {(authStatus === 'owner' || authStatus === 'admin') && (
               <button
                 type="button"
-                onClick={() => setEditMode(authStatus === 'admin' || authStatus === 'owner' ? !editMode : true)}
+                onClick={() => {
+                  setEditorTab('services');
+                  setEditorOpen(true);
+                }}
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                Manage cards
+              </button>
+            )}
+
+            {(authStatus === 'owner' || authStatus === 'admin') && (
+              <button
+                type="button"
+                onClick={() => setEditMode(!editMode)}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   editMode
                     ? 'border-[#011962] bg-[#011962]/10 text-[#011962]'
@@ -264,21 +278,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
                 }`}
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                {authStatus === 'admin' || authStatus === 'owner'
-                  ? editMode
-                    ? 'Editing active'
-                    : 'Edit text & images'
-                  : ''}
-              </button>
-            )}
-
-            {editMode && (
-              <button
-                type="button"
-                onClick={() => setEditorOpen(true)}
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
-              >
-                Open Studio Panel
+                {editMode ? 'Editing active' : 'Edit text & images'}
               </button>
             )}
           </div>

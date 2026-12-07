@@ -65,9 +65,10 @@ function DeleteCardButton({
           onDelete();
         }
       }}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
     >
       <Trash2 className="h-4 w-4" aria-hidden="true" />
+      Delete
     </button>
   );
 }
