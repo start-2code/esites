@@ -24,7 +24,7 @@ if (!process.env.CLERK_SECRET_KEY) {
 
 const pool = new Pool({ connectionString: databaseUrl });
 const app = express();
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT ?? 5000);
 const distDirectory = path.resolve(process.cwd(), 'dist');
 
 app.set('trust proxy', 1);
