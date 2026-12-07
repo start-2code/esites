@@ -233,7 +233,6 @@ app.post('/api/contact', async (req, res) => {
       text,
       replyTo: email,
     });
-    res.status(201).json({ sent: true });
   } catch (error) {
     const code =
       typeof error === 'object' && error !== null && 'code' in error
@@ -241,7 +240,33 @@ app.post('/api/contact', async (req, res) => {
         : 'unknown';
     console.error('Contact email delivery failed:', code);
     res.status(503).json({ error: 'Your message could not be sent. Please try again shortly.' });
+    return;
   }
+
+  let confirmationSent = true;
+  try {
+    await sendSiteEmail({
+      to: email,
+      subject: 'Thanks for your enquiry',
+      text: [
+        `Hi ${name},`,
+        '',
+        `Thank you for getting in touch with eSites about ${projectType}. We’ve received your enquiry and will be in touch shortly.`,
+        '',
+        'Best,',
+        'eSites',
+      ].join('\n'),
+    });
+  } catch (error) {
+    confirmationSent = false;
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String(error.code)
+        : 'unknown';
+    console.error('Visitor confirmation email delivery failed:', code);
+  }
+
+  res.status(201).json({ sent: true, confirmationSent });
 });
 
 app.get('/api/admin/status', (req, res) => {

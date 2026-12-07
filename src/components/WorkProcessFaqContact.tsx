@@ -80,6 +80,7 @@ export function WorkProcessFaqContact({
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,8 +123,12 @@ export function WorkProcessFaqContact({
           honeypot,
         }),
       });
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        confirmationSent?: boolean;
+      };
       if (!response.ok) throw new Error(payload.error ?? 'Your message could not be sent.');
+      setConfirmationSent(payload.confirmationSent !== false);
       setSubmitted(true);
     } catch (error) {
       setFormError(
@@ -582,7 +587,10 @@ export function WorkProcessFaqContact({
                   </h3>
                   <p className="text-sm leading-relaxed text-[#475569]">
                     Thank you, {name}. Your request for <strong>{selectedProjectType}</strong> has
-                    been sent to the site team. We’ll reply to {email}.
+                    been received. We’ll be in touch shortly.
+                    {confirmationSent
+                      ? ` A confirmation has also been emailed to ${email}.`
+                      : ' We couldn’t send an email confirmation, but your enquiry was received and we’ll be in touch shortly.'}
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button

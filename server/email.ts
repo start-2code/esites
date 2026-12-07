@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 interface SiteEmail {
   subject: string;
   text: string;
+  to?: string;
   replyTo?: string;
 }
 
@@ -40,10 +41,13 @@ function cleanHeader(value: string) {
   return value.replace(/[\r\n]+/g, ' ').trim().slice(0, 180);
 }
 
-export async function sendSiteEmail({ subject, text, replyTo }: SiteEmail) {
+export async function sendSiteEmail({ subject, text, to: recipient, replyTo }: SiteEmail) {
   const from = process.env.SMTP_FROM;
-  const to = process.env.SMTP_TO;
-  if (!from || !to) throw new Error('SMTP sender and recipient are not configured.');
+  const defaultRecipient = process.env.SMTP_TO;
+  const to = recipient?.trim() || defaultRecipient;
+  if (!from || !defaultRecipient || !to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    throw new Error('SMTP sender and recipient are not configured.');
+  }
 
   await getTransporter().sendMail({
     from: { name: 'eSites', address: from },
