@@ -153,7 +153,7 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
             </div>
 
             <div className="space-y-3 border-t border-slate-200 pt-5">
-              {(authStatus === 'owner' || authStatus === 'admin' || authStatus === 'signed-out') && (
+              {(authStatus === 'owner' || authStatus === 'admin') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -168,7 +168,7 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
                     ? editMode
                       ? 'Finish editing text & images'
                       : 'Customize text & images'
-                    : 'Sign in to edit'}
+                    : ''}
                 </button>
               )}
 

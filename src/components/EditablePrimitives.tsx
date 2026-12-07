@@ -41,7 +41,16 @@ export function EditableText({
 
   if (editing) {
     return (
-      <span className="inline-block w-full max-w-full align-top">
+      <span
+        className="inline-block w-full max-w-full align-top"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onPointerUp={(e) => e.stopPropagation()}
+        onPointerCancel={(e) => e.stopPropagation()}
+      >
         <span className="flex flex-col gap-2 rounded-lg border border-[#011962] bg-white p-2.5 text-left text-sm font-normal not-italic tracking-normal text-[#0F172A] shadow-sm">
           <span className="text-xs font-medium text-[#475569]">{label}</span>
           {multiline ? (
@@ -106,6 +115,9 @@ export function EditableText({
         e.stopPropagation();
         setEditing(true);
       }}
+      onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
+      onPointerUp={(e: React.PointerEvent) => e.stopPropagation()}
+      onPointerCancel={(e: React.PointerEvent) => e.stopPropagation()}
       role="button"
       tabIndex={0}
       onKeyDown={(e: React.KeyboardEvent) => {
@@ -149,6 +161,7 @@ export function EditableMedia({
 }: EditableMediaProps) {
   const { editMode } = useSiteContent();
   const [imgError, setImgError] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState(src);
   const [panelOpen, setPanelOpen] = useState(false);
   const [urlInput, setUrlInput] = useState(src);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -190,14 +203,18 @@ export function EditableMedia({
         )
       ) : (
         <img
+          key={src}
           src={src}
           alt={alt}
           referrerPolicy="no-referrer"
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
+          onLoad={() => setLoadedSrc(src)}
           onError={() => setImgError(true)}
-          className="h-full w-full object-cover"
+          className={`h-full w-full object-cover transition-opacity duration-150 ${
+            loadedSrc === src ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       )}
 

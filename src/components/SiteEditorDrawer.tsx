@@ -73,6 +73,7 @@ function ImageFieldControl({
         <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white">
           {value ? (
             <img
+              key={value}
               src={value}
               alt={label}
               referrerPolicy="no-referrer"

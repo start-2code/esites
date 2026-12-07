@@ -9,7 +9,15 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ onSelectProject }: HeroSectionProps) {
-  const { content, authStatus, editMode, setEditMode, setEditorOpen, updateContent } = useSiteContent();
+  const {
+    content,
+    authStatus,
+    editMode,
+    editorOpen,
+    setEditMode,
+    setEditorOpen,
+    updateContent,
+  } = useSiteContent();
   const slides = content.heroSlides;
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -19,7 +27,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
   const current = slides[safeIndex];
 
   useEffect(() => {
-    if (paused || editMode || slides.length <= 1) return;
+    if (paused || editMode || editorOpen || slides.length <= 1) return;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
@@ -27,7 +35,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [paused, editMode, slides.length]);
+  }, [paused, editMode, editorOpen, slides.length]);
 
   const goPrev = () => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length);
   const goNext = () => setActiveIndex((prev) => (prev + 1) % slides.length);
@@ -245,7 +253,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
               )}
             </button>
 
-            {(authStatus === 'owner' || authStatus === 'admin' || authStatus === 'signed-out') && (
+            {(authStatus === 'owner' || authStatus === 'admin') && (
               <button
                 type="button"
                 onClick={() => setEditMode(authStatus === 'admin' || authStatus === 'owner' ? !editMode : true)}
@@ -260,7 +268,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
                   ? editMode
                     ? 'Editing active'
                     : 'Edit text & images'
-                  : 'Sign in to edit'}
+                  : ''}
               </button>
             )}
 
