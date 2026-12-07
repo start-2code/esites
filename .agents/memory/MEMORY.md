@@ -1,0 +1,1 @@
+- [Protected site editing](site-editor-access.md) — keep public pages open while enforcing editor permissions on the server and shared saves.

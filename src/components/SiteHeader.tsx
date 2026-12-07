@@ -15,7 +15,14 @@ const NAV_LINKS = [
 ];
 
 export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
-  const { content, editMode, setEditMode, setEditorOpen } = useSiteContent();
+  const {
+    content,
+    authStatus,
+    editMode,
+    setEditMode,
+    setEditorOpen,
+    signOutUser,
+  } = useSiteContent();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -77,6 +84,16 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
               {content.brand.ctaLabel}
             </a>
 
+            {authStatus === 'admin' && (
+              <button
+                type="button"
+                onClick={signOutUser}
+                className="hidden min-h-[40px] items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:inline-flex"
+              >
+                Sign out
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -136,18 +153,34 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
             </div>
 
             <div className="space-y-3 border-t border-slate-200 pt-5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setEditMode(!editMode);
-                  if (!editMode) setEditorOpen(true);
-                }}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-[#0F172A] active:bg-slate-50"
-              >
-                <Pencil className="h-4 w-4 text-[#011962]" aria-hidden="true" />
-                {editMode ? 'Finish editing text & images' : 'Customize text & images'}
-              </button>
+              {(authStatus === 'admin' || authStatus === 'signed-out') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setEditMode(authStatus === 'admin' ? !editMode : true);
+                    if (authStatus === 'admin' && !editMode) setEditorOpen(true);
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-[#0F172A] active:bg-slate-50"
+                >
+                  <Pencil className="h-4 w-4 text-[#011962]" aria-hidden="true" />
+                  {authStatus === 'admin'
+                    ? editMode
+                      ? 'Finish editing text & images'
+                      : 'Customize text & images'
+                    : 'Sign in to edit'}
+                </button>
+              )}
+
+              {authStatus === 'admin' && (
+                <button
+                  type="button"
+                  onClick={signOutUser}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700"
+                >
+                  Sign out
+                </button>
+              )}
 
               <a
                 href="#contact"

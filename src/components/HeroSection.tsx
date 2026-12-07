@@ -9,7 +9,7 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ onSelectProject }: HeroSectionProps) {
-  const { content, editMode, setEditMode, setEditorOpen, updateContent } = useSiteContent();
+  const { content, authStatus, editMode, setEditMode, setEditorOpen, updateContent } = useSiteContent();
   const slides = content.heroSlides;
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -245,20 +245,24 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditMode(!editMode);
-              }}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                editMode
-                  ? 'border-[#011962] bg-[#011962]/10 text-[#011962]'
-                  : 'border-slate-200 bg-[#F8F9FB] text-[#0F172A] hover:border-[#011962]/40'
-              }`}
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              {editMode ? 'Editing active' : 'Edit text & images'}
-            </button>
+            {(authStatus === 'admin' || authStatus === 'signed-out') && (
+              <button
+                type="button"
+                onClick={() => setEditMode(authStatus === 'admin' ? !editMode : true)}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  editMode
+                    ? 'border-[#011962] bg-[#011962]/10 text-[#011962]'
+                    : 'border-slate-200 bg-[#F8F9FB] text-[#0F172A] hover:border-[#011962]/40'
+                }`}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                {authStatus === 'admin'
+                  ? editMode
+                    ? 'Editing active'
+                    : 'Edit text & images'
+                  : 'Sign in to edit'}
+              </button>
+            )}
 
             {editMode && (
               <button

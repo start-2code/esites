@@ -123,6 +123,7 @@ function ImageFieldControl({
 export function SiteEditorDrawer() {
   const {
     content,
+    saveStatus,
     editMode,
     setEditMode,
     editorOpen,
@@ -170,7 +171,16 @@ export function SiteEditorDrawer() {
               Content &amp; Image Studio
             </h2>
             <p className="text-xs text-[#475569]">
-              Changes save automatically in your browser. Turn on inline mode to click any text on the page.
+              Changes save to the shared website automatically. Turn on inline mode to click any text on the page.
+            </p>
+            <p className="mt-1 text-xs font-medium text-[#011962]" role="status" aria-live="polite">
+              {saveStatus === 'saving'
+                ? 'Saving changes…'
+                : saveStatus === 'saved'
+                  ? 'All changes saved'
+                  : saveStatus === 'error'
+                    ? 'Changes could not be saved'
+                    : ''}
             </p>
           </div>
           <button

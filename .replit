@@ -1,7 +1,16 @@
-modules = ["nodejs-20", "web"]
+modules = ["nodejs-20", "web", "postgresql-16"]
 
 [nix]
 channel = "stable-25_05"
 
 [agent]
 expertMode = true
+
+[userenv]
+
+[userenv.shared]
+SITE_ADMIN_EMAILS = "activestudying@gmail.com"
+
+[[ports]]
+localPort = 3000
+externalPort = 80
