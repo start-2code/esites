@@ -12,7 +12,7 @@ expertMode = true
 SITE_ADMIN_EMAILS = "activestudying@gmail.com"
 
 [[ports]]
-localPort = 3000
+localPort = 5000
 externalPort = 80
 
 [[ports]]
