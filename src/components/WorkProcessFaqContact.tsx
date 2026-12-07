@@ -79,8 +79,9 @@ export function WorkProcessFaqContact({
   const [honeypot, setHoneypot] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (honeypot.trim()) return;
 
@@ -106,15 +107,32 @@ export function WorkProcessFaqContact({
     }
 
     setFormError(null);
-    setSubmitted(true);
+    setSending(true);
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          phone,
+          projectType: selectedProjectType,
+          websiteUrl: url,
+          message: trimmedMsg,
+          honeypot,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? 'Your message could not be sent.');
+      setSubmitted(true);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : 'Your message could not be sent. Please try again.',
+      );
+    } finally {
+      setSending(false);
+    }
   };
-
-  const mailtoSubject = encodeURIComponent(
-    `${selectedProjectType || 'Website / AI'} enquiry from ${name || 'website visitor'}`
-  );
-  const mailtoBody = encodeURIComponent(
-    `Name: ${name}\nEmail: ${email}\nPhone: ${phone || 'N/A'}\nProject: ${selectedProjectType}\nCurrent URL: ${url || 'N/A'}\n\n${message}`
-  );
 
   return (
     <>
@@ -533,10 +551,7 @@ export function WorkProcessFaqContact({
                     }
                   />
                 </p>
-                <a
-                  href={`mailto:${content.brand.email}?subject=Website%20or%20AI%20project%20enquiry`}
-                  className="mt-2 inline-flex min-h-[44px] items-center gap-2 text-lg font-semibold text-[#011962] underline-offset-4 hover:underline"
-                >
+                <div className="mt-2 inline-flex min-h-[44px] items-center gap-2 text-lg font-semibold text-[#011962]">
                   <Mail className="h-4 w-4" aria-hidden="true" />
                   <EditableText
                     value={content.brand.email}
@@ -544,8 +559,7 @@ export function WorkProcessFaqContact({
                       updateContent((p) => ({ ...p, brand: { ...p.brand, email: val } }))
                     }
                   />
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </a>
+                </div>
                 <p className="mt-3 text-xs text-[#475569]">
                   <EditableText
                     value={content.brand.locationNote}
@@ -564,21 +578,13 @@ export function WorkProcessFaqContact({
                     <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <h3 className="font-display text-2xl font-bold text-[#0F172A]">
-                    Enquiry prepared for {content.brand.name}
+                    Enquiry sent
                   </h3>
                   <p className="text-sm leading-relaxed text-[#475569]">
                     Thank you, {name}. Your request for <strong>{selectedProjectType}</strong> has
-                    been recorded. You can also launch your email client directly below to send a
-                    copy straight to {content.brand.email}.
+                    been sent to the site team. We’ll reply to {email}.
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <a
-                      href={`mailto:${content.brand.email}?subject=${mailtoSubject}&body=${mailtoBody}`}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#011962] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap shrink-0"
-                    >
-                      Send via email app
-                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
                     <button
                       type="button"
                       onClick={() => {
@@ -715,9 +721,10 @@ export function WorkProcessFaqContact({
 
                   <button
                     type="submit"
+                    disabled={sending}
                     className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#011962] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1E40AF] sm:w-auto whitespace-nowrap shrink-0"
                   >
-                    {content.contact.submitLabel}
+                    {sending ? 'Sending…' : content.contact.submitLabel}
                   </button>
                 </form>
               )}

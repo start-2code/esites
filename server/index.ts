@@ -7,6 +7,7 @@ import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { DEFAULT_SITE_CONTENT } from '../src/data/defaultSiteContent.ts';
+import { sendSiteEmail } from './email.ts';
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -54,6 +55,30 @@ function ownerEmails() {
     .split(',')
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
+}
+
+const contactSubmissionWindows = new Map<string, { startedAt: number; count: number }>();
+const CONTACT_RATE_LIMIT = 5;
+const CONTACT_RATE_WINDOW_MS = 15 * 60 * 1000;
+
+function canSubmitContact(ip: string) {
+  const now = Date.now();
+  const existing = contactSubmissionWindows.get(ip);
+  if (!existing || now - existing.startedAt >= CONTACT_RATE_WINDOW_MS) {
+    contactSubmissionWindows.set(ip, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (existing.count >= CONTACT_RATE_LIMIT) return false;
+  existing.count += 1;
+
+  if (contactSubmissionWindows.size > 1000) {
+    for (const [key, window] of contactSubmissionWindows) {
+      if (now - window.startedAt >= CONTACT_RATE_WINDOW_MS) {
+        contactSubmissionWindows.delete(key);
+      }
+    }
+  }
+  return true;
 }
 
 async function getIdentity(req: Request): Promise<VerifiedIdentity | null> {
@@ -143,6 +168,82 @@ app.get('/api/site-content', async (_req, res) => {
   }
 });
 
+app.post('/api/contact', async (req, res) => {
+  const honeypot = typeof req.body?.honeypot === 'string' ? req.body.honeypot.trim() : '';
+  if (honeypot) {
+    res.status(202).json({ sent: true });
+    return;
+  }
+
+  if (!canSubmitContact(req.ip || req.socket.remoteAddress || 'unknown')) {
+    res.status(429).json({ error: 'Too many messages. Please try again later.' });
+    return;
+  }
+
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+  const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
+  const projectType =
+    typeof req.body?.projectType === 'string' ? req.body.projectType.trim() : '';
+  const websiteUrl = typeof req.body?.websiteUrl === 'string' ? req.body.websiteUrl.trim() : '';
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+
+  if (
+    !name ||
+    name.length > 120 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    phone.length > 30 ||
+    !projectType ||
+    projectType.length > 100 ||
+    websiteUrl.length > 500 ||
+    !message ||
+    message.length > 5000
+  ) {
+    res.status(400).json({ error: 'Please check the enquiry details and try again.' });
+    return;
+  }
+
+  if (websiteUrl) {
+    try {
+      const parsedUrl = new URL(websiteUrl);
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Invalid scheme.');
+    } catch {
+      res.status(400).json({ error: 'Enter a valid website URL or leave it blank.' });
+      return;
+    }
+  }
+
+  const text = [
+    'New website enquiry',
+    '',
+    `Name: ${name}`,
+    `Email: ${email}`,
+    `Phone: ${phone || 'Not provided'}`,
+    `Project type: ${projectType}`,
+    `Current website: ${websiteUrl || 'Not provided'}`,
+    '',
+    'Message:',
+    message,
+  ].join('\n');
+
+  try {
+    await sendSiteEmail({
+      subject: `Website enquiry: ${projectType} — ${name}`,
+      text,
+      replyTo: email,
+    });
+    res.status(201).json({ sent: true });
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String(error.code)
+        : 'unknown';
+    console.error('Contact email delivery failed:', code);
+    res.status(503).json({ error: 'Your message could not be sent. Please try again shortly.' });
+  }
+});
+
 app.get('/api/admin/status', (req, res) => {
   void (async () => {
     const identity = await getIdentity(req);
@@ -212,7 +313,28 @@ app.post('/api/admin-requests', (req, res) => {
     );
 
     if (inserted.rows.length > 0) {
-      res.status(201).json({ role: 'pending' });
+      let notificationSent = true;
+      try {
+        await sendSiteEmail({
+          subject: 'New site editor access request',
+          text: [
+            'A new editor access request is waiting for review.',
+            '',
+            `Requester: ${identity.email}`,
+            '',
+            'Sign in as the original administrator and open the Admin requests tab in the Content & Image Studio.',
+          ].join('\n'),
+          replyTo: identity.email,
+        });
+      } catch (error) {
+        notificationSent = false;
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String(error.code)
+            : 'unknown';
+        console.error('Admin access notification delivery failed:', code);
+      }
+      res.status(201).json({ role: 'pending', notificationSent });
       return;
     }
 

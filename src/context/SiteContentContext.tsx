@@ -224,9 +224,15 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
       const payload = (await response.json().catch(() => ({}))) as {
         role?: string;
         error?: string;
+        notificationSent?: boolean;
       };
       if (payload.role === 'pending') {
         setAuthStatus('pending');
+        if (payload.notificationSent === false) {
+          setRequestError(
+            'Your access request was saved, but the original admin could not be notified by email.',
+          );
+        }
         return;
       }
       if (payload.role === 'admin' || payload.role === 'owner') {

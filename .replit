@@ -10,6 +10,12 @@ expertMode = true
 
 [userenv.shared]
 SITE_ADMIN_EMAILS = "activestudying@gmail.com"
+SMTP_FROM = "info@esites.co.uk"
+SMTP_HOST = "smtp.livemail.co.uk"
+SMTP_PORT = "465"
+SMTP_SECURE = "true"
+SMTP_TO = "info@esites.co.uk"
+SMTP_USER = "info@esites.co.uk"
 
 [[ports]]
 localPort = 3002
