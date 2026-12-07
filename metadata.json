@@ -1,0 +1,8 @@
+{
+  "name": "esites.co.uk — Web Design, Development & SME AI Studio",
+  "description": "Clear, considered websites, landing pages, and practical AI rollouts, staff training, and bespoke AI tools for UK small and medium businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,855 @@
+import React, { useRef, useState } from 'react';
+import {
+  Download,
+  ImagePlus,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { type EditorTab, useSiteContent } from '../context/SiteContentContext';
+import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
+import { readAndOptimizeImage } from '../utils/imageUpload';
+
+const TABS: { id: EditorTab; label: string }[] = [
+  { id: 'brand', label: 'Brand & Hero' },
+  { id: 'services', label: 'Services' },
+  { id: 'ai', label: 'AI Offering' },
+  { id: 'work', label: 'Portfolio' },
+  { id: 'process', label: 'Process & FAQs' },
+  { id: 'export', label: 'Backup / Reset' },
+];
+
+function ImageFieldControl({
+  label,
+  value,
+  defaultValue,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  defaultValue?: string;
+  onChange: (nextUrl: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const optimized = await readAndOptimizeImage(file);
+      onChange(optimized);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setBusy(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-[#F8F9FB] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[#0F172A]">{label}</span>
+        {defaultValue !== undefined && value !== defaultValue && (
+          <button
+            type="button"
+            onClick={() => onChange(defaultValue)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#011962] hover:underline"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Reset
+          </button>
+        )}
+      </div>
+
+      <div className="mt-2 flex items-center gap-3">
+        <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white">
+          {value ? (
+            <img
+              src={value}
+              alt={label}
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <ImagePlus className="h-5 w-5 text-slate-400" aria-hidden="true" />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              onChange={onFile}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#011962] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] whitespace-nowrap shrink-0"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              {busy ? 'Processing...' : 'Upload image'}
+            </button>
+          </div>
+          <input
+            type="url"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="Or paste image URL..."
+            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:border-[#011962] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <p className="mt-1.5 text-xs text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SiteEditorDrawer() {
+  const {
+    content,
+    editMode,
+    setEditMode,
+    editorOpen,
+    setEditorOpen,
+    editorTab,
+    setEditorTab,
+    storageWarning,
+    clearStorageWarning,
+    updateContent,
+    resetAllContent,
+    importContentJson,
+  } = useSiteContent();
+
+  const [jsonImportText, setJsonImportText] = useState('');
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
+
+  if (!editorOpen) return null;
+
+  const handleDownloadJson = () => {
+    const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'esites-co-uk-content.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/45 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Site Content and Image Studio"
+      onClick={() => setEditorOpen(false)}
+    >
+      <div
+        className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#0F172A]">
+              Content &amp; Image Studio
+            </h2>
+            <p className="text-xs text-[#475569]">
+              Changes save automatically in your browser. Turn on inline mode to click any text on the page.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditorOpen(false)}
+            aria-label="Close studio panel"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-[#0F172A] hover:bg-slate-50 shrink-0"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Inline Mode Banner + Tabs */}
+        <div className="border-b border-slate-200 bg-[#F8F9FB] px-5 py-3 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[#0F172A]">
+              Direct page click-to-edit &amp; image buttons
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditMode(!editMode)}
+              className={`min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                editMode
+                  ? 'bg-[#011962] text-white'
+                  : 'border border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
+              }`}
+            >
+              {editMode ? 'Inline Edit: ON' : 'Turn Inline Edit ON'}
+            </button>
+          </div>
+
+          <div className="flex gap-1 overflow-x-auto pb-1" role="tablist">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={editorTab === t.id}
+                onClick={() => setEditorTab(t.id)}
+                className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  editorTab === t.id
+                    ? 'bg-white text-[#011962] shadow-xs border border-slate-200'
+                    : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {storageWarning && (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span>{storageWarning}</span>
+              <button type="button" onClick={clearStorageWarning} className="font-semibold underline">
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Tab Body */}
+        <div className="flex-1 space-y-6 overflow-y-auto p-5">
+          {editorTab === 'brand' && (
+            <>
+              <div className="space-y-3">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">Brand Details</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-[#475569]">
+                    Brand Name / Domain
+                    <input
+                      type="text"
+                      value={content.brand.name}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          brand: { ...p.brand, name: e.target.value, copyrightOwner: e.target.value },
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-[#475569]">
+                    Contact Email
+                    <input
+                      type="email"
+                      value={content.brand.email}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          brand: { ...p.brand, email: e.target.value },
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                    />
+                  </label>
+                </div>
+
+                <ImageFieldControl
+                  label="Custom Header Logo (leave empty for crisp wordmark)"
+                  value={content.brand.logoImage}
+                  defaultValue={DEFAULT_SITE_CONTENT.brand.logoImage}
+                  onChange={(val) =>
+                    updateContent((p) => ({ ...p, brand: { ...p.brand, logoImage: val } }))
+                  }
+                />
+              </div>
+
+              <div className="space-y-4 border-t border-slate-200 pt-5">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">Hero Slides</h3>
+                {content.heroSlides.map((slide, idx) => (
+                  <div key={slide.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                    <p className="font-mono text-xs font-semibold text-[#011962]">
+                      Slide 0{idx + 1}
+                    </p>
+                    <label className="block text-xs font-medium text-[#475569]">
+                      Headline (Main + Emphasized)
+                      <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={slide.headlineLead}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              heroSlides: p.heroSlides.map((s, i) =>
+                                i === idx ? { ...s, headlineLead: e.target.value } : s
+                              ),
+                            }))
+                          }
+                          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                        />
+                        <input
+                          type="text"
+                          value={slide.headlineEmphasis}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              heroSlides: p.heroSlides.map((s, i) =>
+                                i === idx ? { ...s, headlineEmphasis: e.target.value } : s
+                              ),
+                            }))
+                          }
+                          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                        />
+                      </div>
+                    </label>
+                    <label className="block text-xs font-medium text-[#475569]">
+                      Lead Paragraph
+                      <textarea
+                        rows={2}
+                        value={slide.lead}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            heroSlides: p.heroSlides.map((s, i) =>
+                              i === idx ? { ...s, lead: e.target.value } : s
+                            ),
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                    <ImageFieldControl
+                      label={`Slide 0${idx + 1} Preview Image`}
+                      value={slide.image}
+                      defaultValue={DEFAULT_SITE_CONTENT.heroSlides[idx]?.image}
+                      onChange={(val) =>
+                        updateContent((p) => ({
+                          ...p,
+                          heroSlides: p.heroSlides.map((s, i) =>
+                            i === idx ? { ...s, image: val } : s
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {editorTab === 'services' && (
+            <div className="space-y-5">
+              <h3 className="font-display text-base font-bold text-[#0F172A]">
+                Featured Website Services
+              </h3>
+              {content.services.featured.map((srv, idx) => (
+                <div key={srv.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                  <label className="block text-xs font-medium text-[#475569]">
+                    Title
+                    <input
+                      type="text"
+                      value={srv.title}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          services: {
+                            ...p.services,
+                            featured: p.services.featured.map((s, i) =>
+                              i === idx ? { ...s, title: e.target.value } : s
+                            ),
+                          },
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-[#475569]">
+                    Description
+                    <textarea
+                      rows={3}
+                      value={srv.description}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          services: {
+                            ...p.services,
+                            featured: p.services.featured.map((s, i) =>
+                              i === idx ? { ...s, description: e.target.value } : s
+                            ),
+                          },
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                    />
+                  </label>
+                  <ImageFieldControl
+                    label={`${srv.indexLabel} Preview Image`}
+                    value={srv.image}
+                    defaultValue={DEFAULT_SITE_CONTENT.services.featured[idx]?.image}
+                    onChange={(val) =>
+                      updateContent((p) => ({
+                        ...p,
+                        services: {
+                          ...p.services,
+                          featured: p.services.featured.map((s, i) =>
+                            i === idx ? { ...s, image: val } : s
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {editorTab === 'ai' && (
+            <div className="space-y-4">
+              <h3 className="font-display text-base font-bold text-[#0F172A]">
+                SME AI Offering Section
+              </h3>
+              <label className="block text-xs font-medium text-[#475569]">
+                Headline
+                <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={content.aiSection.headlineLead}
+                    onChange={(e) =>
+                      updateContent((p) => ({
+                        ...p,
+                        aiSection: { ...p.aiSection, headlineLead: e.target.value },
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                  />
+                  <input
+                    type="text"
+                    value={content.aiSection.headlineEmphasis}
+                    onChange={(e) =>
+                      updateContent((p) => ({
+                        ...p,
+                        aiSection: { ...p.aiSection, headlineEmphasis: e.target.value },
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                  />
+                </div>
+              </label>
+
+              <label className="block text-xs font-medium text-[#475569]">
+                Lead Copy
+                <textarea
+                  rows={3}
+                  value={content.aiSection.lead}
+                  onChange={(e) =>
+                    updateContent((p) => ({
+                      ...p,
+                      aiSection: { ...p.aiSection, lead: e.target.value },
+                    }))
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </label>
+
+              <ImageFieldControl
+                label="AI Section Workshop Image"
+                value={content.aiSection.image}
+                defaultValue={DEFAULT_SITE_CONTENT.aiSection.image}
+                onChange={(val) =>
+                  updateContent((p) => ({
+                    ...p,
+                    aiSection: { ...p.aiSection, image: val },
+                  }))
+                }
+              />
+
+              <div className="space-y-3 pt-2">
+                <p className="text-xs font-semibold text-[#0F172A]">AI Service Pillars</p>
+                {content.aiSection.pillars.map((pillar, idx) => (
+                  <div key={pillar.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <input
+                      type="text"
+                      value={pillar.title}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            pillars: p.aiSection.pillars.map((item, i) =>
+                              i === idx ? { ...item, title: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+                    />
+                    <textarea
+                      rows={2}
+                      value={pillar.description}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          aiSection: {
+                            ...p.aiSection,
+                            pillars: p.aiSection.pillars.map((item, i) =>
+                              i === idx ? { ...item, description: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {editorTab === 'work' && (
+            <div className="space-y-4">
+              <h3 className="font-display text-base font-bold text-[#0F172A]">
+                Website Previews ({content.work.projects.length})
+              </h3>
+              {content.work.projects.map((proj, idx) => (
+                <div key={proj.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-[#475569]">
+                      Project Title
+                      <input
+                        type="text"
+                        value={proj.title}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            work: {
+                              ...p.work,
+                              projects: p.work.projects.map((item, i) =>
+                                i === idx ? { ...item, title: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-[#475569]">
+                      Category Tag
+                      <input
+                        type="text"
+                        value={proj.eyebrow}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            work: {
+                              ...p.work,
+                              projects: p.work.projects.map((item, i) =>
+                                i === idx ? { ...item, eyebrow: e.target.value } : item
+                              ),
+                            },
+                          }))
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block text-xs font-medium text-[#475569]">
+                    Summary
+                    <textarea
+                      rows={2}
+                      value={proj.description}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          work: {
+                            ...p.work,
+                            projects: p.work.projects.map((item, i) =>
+                              i === idx ? { ...item, description: e.target.value } : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                    />
+                  </label>
+
+                  <ImageFieldControl
+                    label={`${proj.title} Preview Image`}
+                    value={proj.previewImage}
+                    defaultValue={DEFAULT_SITE_CONTENT.work.projects[idx]?.previewImage ?? ''}
+                    onChange={(val) =>
+                      updateContent((p) => ({
+                        ...p,
+                        work: {
+                          ...p.work,
+                          projects: p.work.projects.map((item, i) =>
+                            i === idx
+                              ? { ...item, previewImage: val, fullImage: val }
+                              : item
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </div>
+              ))}
+
+              <div className="border-t border-slate-200 pt-5 space-y-4">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                  Before &amp; After Redesign Comparisons ({content.redesignShowcase.items.length})
+                </h3>
+                {content.redesignShowcase.items.map((item, idx) => (
+                  <div key={item.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-[#475569]">
+                        Client Name
+                        <input
+                          type="text"
+                          value={item.clientLabel}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              redesignShowcase: {
+                                ...p.redesignShowcase,
+                                items: p.redesignShowcase.items.map((r, i) =>
+                                  i === idx ? { ...r, clientLabel: e.target.value } : r
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-[#475569]">
+                        Headline
+                        <input
+                          type="text"
+                          value={item.headline}
+                          onChange={(e) =>
+                            updateContent((p) => ({
+                              ...p,
+                              redesignShowcase: {
+                                ...p.redesignShowcase,
+                                items: p.redesignShowcase.items.map((r, i) =>
+                                  i === idx ? { ...r, headline: e.target.value } : r
+                                ),
+                              },
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm text-[#0F172A]"
+                        />
+                      </label>
+                    </div>
+                    <ImageFieldControl
+                      label={`${item.clientLabel} — BEFORE Image`}
+                      value={item.beforeImage}
+                      defaultValue={DEFAULT_SITE_CONTENT.redesignShowcase.items[idx]?.beforeImage ?? ''}
+                      onChange={(val) =>
+                        updateContent((p) => ({
+                          ...p,
+                          redesignShowcase: {
+                            ...p.redesignShowcase,
+                            items: p.redesignShowcase.items.map((r, i) =>
+                              i === idx ? { ...r, beforeImage: val } : r
+                            ),
+                          },
+                        }))
+                      }
+                    />
+                    <ImageFieldControl
+                      label={`${item.clientLabel} — AFTER Image`}
+                      value={item.afterImage}
+                      defaultValue={DEFAULT_SITE_CONTENT.redesignShowcase.items[idx]?.afterImage ?? ''}
+                      onChange={(val) =>
+                        updateContent((p) => ({
+                          ...p,
+                          redesignShowcase: {
+                            ...p.redesignShowcase,
+                            items: p.redesignShowcase.items.map((r, i) =>
+                              i === idx ? { ...r, afterImage: val } : r
+                            ),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {editorTab === 'process' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                  FAQs ({content.faqs.items.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateContent((p) => ({
+                      ...p,
+                      faqs: {
+                        ...p.faqs,
+                        items: [
+                          ...p.faqs.items,
+                          {
+                            id: `faq-${Date.now()}`,
+                            question: 'New question',
+                            answer: 'Add your answer here.',
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#011962] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add FAQ
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {content.faqs.items.map((faq, idx) => (
+                  <div key={faq.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={faq.question}
+                        onChange={(e) =>
+                          updateContent((p) => ({
+                            ...p,
+                            faqs: {
+                              ...p.faqs,
+                              items: p.faqs.items.map((f, i) =>
+                                i === idx ? { ...f, question: e.target.value } : f
+                              ),
+                            },
+                          }))
+                        }
+                        className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Delete FAQ"
+                        onClick={() =>
+                          updateContent((p) => ({
+                            ...p,
+                            faqs: {
+                              ...p.faqs,
+                              items: p.faqs.items.filter((f) => f.id !== faq.id),
+                            },
+                          }))
+                        }
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={faq.answer}
+                      onChange={(e) =>
+                        updateContent((p) => ({
+                          ...p,
+                          faqs: {
+                            ...p.faqs,
+                            items: p.faqs.items.map((f, i) =>
+                              i === idx ? { ...f, answer: e.target.value } : f
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#0F172A]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {editorTab === 'export' && (
+            <div className="space-y-5">
+              <div className="rounded-lg border border-slate-200 bg-[#F8F9FB] p-4 space-y-3">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                  Export Site Configuration
+                </h3>
+                <p className="text-xs leading-relaxed text-[#475569]">
+                  Download a JSON backup of all your custom text and uploaded images so you can move
+                  them between devices or hand them off for deployment.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleDownloadJson}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#011962] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download esites-co-uk-content.json
+                </button>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                  Import Configuration JSON
+                </h3>
+                <textarea
+                  rows={4}
+                  value={jsonImportText}
+                  onChange={(e) => setJsonImportText(e.target.value)}
+                  placeholder="Paste exported JSON here..."
+                  className="w-full rounded-md border border-slate-300 p-2.5 font-mono text-xs text-[#0F172A]"
+                />
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = importContentJson(jsonImportText);
+                      setImportFeedback(
+                        res.ok ? 'Configuration restored successfully.' : res.error ?? 'Import failed.'
+                      );
+                    }}
+                    className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-slate-50"
+                  >
+                    Import JSON
+                  </button>
+                  {importFeedback && <span className="text-xs text-[#011962]">{importFeedback}</span>}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 space-y-2">
+                <h3 className="font-display text-base font-bold text-red-900">
+                  Reset All Text &amp; Images
+                </h3>
+                <p className="text-xs text-red-800">
+                  Restore the default esites.co.uk copy and generated studio imagery.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetAllContent}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-300 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Restore defaults
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
