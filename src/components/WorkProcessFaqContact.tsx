@@ -26,7 +26,15 @@ export function WorkProcessFaqContact({
   selectedProjectType,
   onChangeProjectType,
 }: WorkProcessFaqContactProps) {
-  const { content, authStatus, editMode, setEditMode, setEditorOpen, updateContent } = useSiteContent();
+  const {
+    content,
+    contentLoaded,
+    authStatus,
+    editMode,
+    setEditMode,
+    setEditorOpen,
+    updateContent,
+  } = useSiteContent();
 
   // Portfolio filtering & Lightbox
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
@@ -192,7 +200,7 @@ export function WorkProcessFaqContact({
                 >
                   <div
                     onClick={() => {
-                      if (!editMode) setLightboxProjectId(project.id);
+                      if (!editMode && contentLoaded) setLightboxProjectId(project.id);
                     }}
                     className={!editMode ? 'cursor-pointer' : ''}
                   >

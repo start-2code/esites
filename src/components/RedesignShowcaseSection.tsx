@@ -157,7 +157,7 @@ function LegacyBeforeMockup({ item }: { item: RedesignComparison }) {
 }
 
 export function RedesignShowcaseSection({ onSelectProject }: RedesignShowcaseSectionProps) {
-  const { content, editMode, updateContent } = useSiteContent();
+  const { content, contentLoaded, editMode, updateContent } = useSiteContent();
   const items = content.redesignShowcase.items;
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [splitPercent, setSplitPercent] = useState(50);
@@ -392,63 +392,70 @@ export function RedesignShowcaseSection({ onSelectProject }: RedesignShowcaseSec
                 onPointerCancel={() => {
                   draggingRef.current = false;
                 }}
+                aria-busy={!contentLoaded}
                 className="relative aspect-[4/3] w-full cursor-ew-resize touch-pan-y overflow-hidden rounded-xl border border-slate-200 bg-[#EFF2F7] select-none"
               >
-                {/* Base Layer: BEFORE */}
-                <div className="absolute inset-0">
-                  {active.beforeImage ? (
-                    <img
-                      src={active.beforeImage}
-                      alt={`${active.clientLabel} before redesign`}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <LegacyBeforeMockup item={active} />
-                  )}
-                </div>
-
-                {/* Top Clipped Layer: AFTER */}
-                <div
-                  className="absolute inset-0 overflow-hidden"
-                  style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
-                >
-                  {active.afterImage ? (
-                    <img
-                      src={active.afterImage}
-                      alt={`${active.clientLabel} after redesign`}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm font-medium text-slate-500">
-                      Add an after image in the editor
+                {!contentLoaded ? (
+                  <div className="media-loading-shimmer absolute inset-0" aria-hidden="true" />
+                ) : (
+                  <>
+                    {/* Base Layer: BEFORE */}
+                    <div className="absolute inset-0">
+                      {active.beforeImage ? (
+                        <img
+                          src={active.beforeImage}
+                          alt={`${active.clientLabel} before redesign`}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <LegacyBeforeMockup item={active} />
+                      )}
                     </div>
-                  )}
-                </div>
 
-                {/* Corner Labels */}
-                <span className="pointer-events-none absolute left-3 top-3 rounded bg-[#0F172A]/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
-                  After
-                </span>
-                <span className="pointer-events-none absolute right-3 top-3 rounded bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#0F172A] shadow-xs backdrop-blur-xs">
-                  Before
-                </span>
+                    {/* Top Clipped Layer: AFTER */}
+                    <div
+                      className="absolute inset-0 overflow-hidden"
+                      style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
+                    >
+                      {active.afterImage ? (
+                        <img
+                          src={active.afterImage}
+                          alt={`${active.clientLabel} after redesign`}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center text-sm font-medium text-slate-500">
+                          Add an after image in the editor
+                        </div>
+                      )}
+                    </div>
 
-                {/* Vertical Divider & 44px Touch Drag Handle */}
-                <div
-                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgba(1,25,98,0.25)]"
-                  style={{ left: `${splitPercent}%` }}
-                >
-                  <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#011962] shadow-md">
-                    <MoveHorizontal className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                </div>
+                    {/* Corner Labels */}
+                    <span className="pointer-events-none absolute left-3 top-3 rounded bg-[#0F172A]/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
+                      After
+                    </span>
+                    <span className="pointer-events-none absolute right-3 top-3 rounded bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#0F172A] shadow-xs backdrop-blur-xs">
+                      Before
+                    </span>
+
+                    {/* Vertical Divider & 44px Touch Drag Handle */}
+                    <div
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgba(1,25,98,0.25)]"
+                      style={{ left: `${splitPercent}%` }}
+                    >
+                      <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#011962] shadow-md">
+                        <MoveHorizontal className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
             {/* Accessible Keyboard / Touch Range Control */}
-            {!editMode && (
+            {contentLoaded && !editMode && (
               <div className="mt-3 flex items-center gap-3">
                 <span className="text-xs font-medium text-[#475569]">Before</span>
                 <input

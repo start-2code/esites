@@ -19,6 +19,7 @@ const LEGACY_STORAGE_KEY = 'esites_co_uk_cms_v1';
 
 interface SiteContentContextValue {
   content: SiteContent;
+  contentLoaded: boolean;
   authStatus: AdminStatus;
   isSignedIn: boolean;
   saveStatus: SaveStatus;
@@ -403,6 +404,7 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     <SiteContentContext.Provider
       value={{
         content,
+        contentLoaded,
         authStatus,
         isSignedIn: Boolean(isSignedIn),
         saveStatus,
