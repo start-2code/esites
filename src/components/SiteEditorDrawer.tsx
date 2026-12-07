@@ -56,20 +56,109 @@ function DeleteCardButton({
   label: string;
   onDelete: () => void;
 }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!confirmOpen) return;
+    cancelRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setConfirmOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>('button');
+      if (!buttons?.length) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [confirmOpen]);
+
+  const closeDialog = () => {
+    setConfirmOpen(false);
+    triggerRef.current?.focus();
+  };
+
   return (
-    <button
-      type="button"
-      aria-label={`Delete ${label}`}
-      onClick={() => {
-        if (window.confirm(`Delete “${label}”? It will be removed from the public site.`)) {
-          onDelete();
-        }
-      }}
-      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
-    >
-      <Trash2 className="h-4 w-4" aria-hidden="true" />
-      Delete
-    </button>
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`Delete ${label}`}
+        onClick={() => setConfirmOpen(true)}
+        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
+      >
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+        Delete
+      </button>
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDialog();
+          }}
+        >
+          <div
+            ref={dialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-card-title"
+            aria-describedby="delete-card-description"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                closeDialog();
+              }
+            }}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl"
+          >
+            <h2 id="delete-card-title" className="font-display text-lg font-bold text-slate-900">
+              Delete this card?
+            </h2>
+            <p id="delete-card-description" className="mt-2 break-words text-sm text-slate-600">
+              “{label}” will be removed from the public site. Its image file will not be deleted.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                ref={cancelRef}
+                type="button"
+                onClick={closeDialog}
+                className="min-h-10 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete();
+                  setConfirmOpen(false);
+                }}
+                className="min-h-10 rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+              >
+                Delete card
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
