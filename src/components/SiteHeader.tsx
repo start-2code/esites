@@ -84,7 +84,7 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
               {content.brand.ctaLabel}
             </a>
 
-            {authStatus === 'admin' && (
+            {(authStatus === 'admin' || authStatus === 'owner') && (
               <button
                 type="button"
                 onClick={signOutUser}
@@ -153,18 +153,18 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
             </div>
 
             <div className="space-y-3 border-t border-slate-200 pt-5">
-              {(authStatus === 'admin' || authStatus === 'signed-out') && (
+              {(authStatus === 'owner' || authStatus === 'admin' || authStatus === 'signed-out') && (
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    setEditMode(authStatus === 'admin' ? !editMode : true);
-                    if (authStatus === 'admin' && !editMode) setEditorOpen(true);
+                    setEditMode(authStatus === 'admin' || authStatus === 'owner' ? !editMode : true);
+                    if ((authStatus === 'admin' || authStatus === 'owner') && !editMode) setEditorOpen(true);
                   }}
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-[#0F172A] active:bg-slate-50"
                 >
                   <Pencil className="h-4 w-4 text-[#011962]" aria-hidden="true" />
-                  {authStatus === 'admin'
+                  {authStatus === 'admin' || authStatus === 'owner'
                     ? editMode
                       ? 'Finish editing text & images'
                       : 'Customize text & images'
@@ -172,7 +172,7 @@ export function SiteHeader({ onSelectQuote }: SiteHeaderProps) {
                 </button>
               )}
 
-              {authStatus === 'admin' && (
+              {(authStatus === 'admin' || authStatus === 'owner') && (
                 <button
                   type="button"
                   onClick={signOutUser}

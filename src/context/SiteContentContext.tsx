@@ -4,7 +4,15 @@ import { useLocation } from 'wouter';
 import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
 import type { SiteContent } from '../types/siteContent';
 
-export type AdminStatus = 'loading' | 'signed-out' | 'admin' | 'denied' | 'error';
+export type AdminStatus =
+  | 'loading'
+  | 'signed-out'
+  | 'owner'
+  | 'admin'
+  | 'none'
+  | 'pending'
+  | 'rejected'
+  | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 const LEGACY_STORAGE_KEY = 'esites_co_uk_cms_v1';
@@ -12,8 +20,13 @@ const LEGACY_STORAGE_KEY = 'esites_co_uk_cms_v1';
 interface SiteContentContextValue {
   content: SiteContent;
   authStatus: AdminStatus;
+  isSignedIn: boolean;
   saveStatus: SaveStatus;
   signOutUser: () => void;
+  requestAdminAccess: () => Promise<void>;
+  refreshAdminStatus: () => Promise<void>;
+  requestBusy: boolean;
+  requestError: string | null;
   editMode: boolean;
   setEditMode: (active: boolean) => void;
   editorOpen: boolean;
@@ -27,7 +40,14 @@ interface SiteContentContextValue {
   importContentJson: (rawJson: string) => { ok: boolean; error?: string };
 }
 
-export type EditorTab = 'brand' | 'services' | 'ai' | 'work' | 'process' | 'export';
+export type EditorTab =
+  | 'brand'
+  | 'services'
+  | 'ai'
+  | 'work'
+  | 'process'
+  | 'export'
+  | 'adminRequests';
 
 const SiteContentContext = createContext<SiteContentContextValue | null>(null);
 
@@ -64,6 +84,8 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   const [contentDirty, setContentDirty] = useState(false);
   const [authStatus, setAuthStatus] = useState<AdminStatus>('loading');
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [requestBusy, setRequestBusy] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
   const [editMode, setEditModeState] = useState(false);
   const [editorOpen, setEditorOpenState] = useState(false);
   const [editorTab, setEditorTab] = useState<EditorTab>('brand');
@@ -123,17 +145,27 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
       credentials: 'same-origin',
       cache: 'no-store',
     })
-      .then((response) => {
+      .then(async (response) => {
         if (response.status === 401) {
           setAuthStatus('signed-out');
           return;
         }
-        if (response.status === 403) {
-          setAuthStatus('denied');
-          return;
-        }
         if (!response.ok) throw new Error('Could not check editor access.');
-        setAuthStatus('admin');
+        const payload = (await response.json()) as { role?: string; verifiedEmailRequired?: boolean };
+        const allowedRoles: AdminStatus[] = [
+          'owner',
+          'admin',
+          'none',
+          'pending',
+          'rejected',
+        ];
+        if (!payload.role || !allowedRoles.includes(payload.role as AdminStatus)) {
+          throw new Error('The server returned an unknown editor access state.');
+        }
+        setAuthStatus(payload.role as AdminStatus);
+        setRequestError(
+          payload.verifiedEmailRequired ? 'Verify your email before requesting editor access.' : null
+        );
       })
       .catch(() => {
         if (!controller.signal.aborted) setAuthStatus('error');
@@ -144,7 +176,7 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (
-      authStatus !== 'admin' ||
+      (authStatus !== 'admin' && authStatus !== 'owner') ||
       !sharedContentLoaded ||
       hasSavedContent ||
       legacyMigrationAttempted.current
@@ -174,11 +206,75 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   }, [authStatus, hasSavedContent, sharedContentLoaded]);
 
   useEffect(() => {
-    if (authStatus !== 'admin') {
+    if (authStatus !== 'admin' && authStatus !== 'owner') {
       setEditModeState(false);
       setEditorOpenState(false);
     }
   }, [authStatus]);
+
+  const requestAdminAccess = useCallback(async () => {
+    setRequestBusy(true);
+    setRequestError(null);
+    try {
+      const response = await fetch('/api/admin-requests', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        role?: string;
+        error?: string;
+      };
+      if (payload.role === 'pending') {
+        setAuthStatus('pending');
+        return;
+      }
+      if (payload.role === 'admin' || payload.role === 'owner') {
+        setAuthStatus(payload.role);
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(payload.error ?? 'Could not submit the access request.');
+      }
+      setAuthStatus('pending');
+    } catch (error) {
+      setRequestError(
+        error instanceof Error ? error.message : 'Could not submit the access request.'
+      );
+    } finally {
+      setRequestBusy(false);
+    }
+  }, []);
+
+  const refreshAdminStatus = useCallback(async () => {
+    setRequestError(null);
+    setAuthStatus('loading');
+    try {
+      const response = await fetch('/api/admin/status', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (response.status === 401) {
+        setAuthStatus('signed-out');
+        return;
+      }
+      if (!response.ok) throw new Error('Could not check editor access.');
+      const payload = (await response.json()) as { role?: string };
+      const allowedRoles: AdminStatus[] = [
+        'owner',
+        'admin',
+        'none',
+        'pending',
+        'rejected',
+      ];
+      if (!payload.role || !allowedRoles.includes(payload.role as AdminStatus)) {
+        throw new Error('The server returned an unknown editor access state.');
+      }
+      setAuthStatus(payload.role as AdminStatus);
+    } catch (error) {
+      setAuthStatus('error');
+      setRequestError(error instanceof Error ? error.message : 'Could not check editor access.');
+    }
+  }, []);
 
   const setEditMode = useCallback(
     (active: boolean) => {
@@ -186,7 +282,7 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
         setEditModeState(false);
         return;
       }
-      if (authStatus === 'admin' && sharedContentLoaded) {
+      if ((authStatus === 'admin' || authStatus === 'owner') && sharedContentLoaded) {
         setEditModeState(true);
         return;
       }
@@ -195,9 +291,9 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
         return;
       }
       setStorageWarning(
-        authStatus === 'denied'
-          ? 'This account is not authorized to edit this website.'
-          : authStatus === 'admin'
+        authStatus === 'none' || authStatus === 'pending' || authStatus === 'rejected'
+          ? 'You are not authorised to edit this site.'
+          : authStatus === 'admin' || authStatus === 'owner'
             ? 'Shared website content is not loaded yet. Editing is temporarily locked.'
             : 'Editor access is still being checked. Please try again shortly.'
       );
@@ -211,7 +307,7 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
         setEditorOpenState(false);
         return;
       }
-      if (authStatus === 'admin' && sharedContentLoaded) {
+      if ((authStatus === 'admin' || authStatus === 'owner') && sharedContentLoaded) {
         setEditorOpenState(true);
         return;
       }
@@ -220,9 +316,9 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
         return;
       }
       setStorageWarning(
-        authStatus === 'denied'
-          ? 'This account is not authorized to edit this website.'
-          : authStatus === 'admin'
+        authStatus === 'none' || authStatus === 'pending' || authStatus === 'rejected'
+          ? 'You are not authorised to edit this site.'
+          : authStatus === 'admin' || authStatus === 'owner'
             ? 'Shared website content is not loaded yet. Editing is temporarily locked.'
             : 'Editor access is still being checked. Please try again shortly.'
       );
@@ -259,7 +355,13 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
-    if (!contentLoaded || !contentDirty || authStatus !== 'admin') return;
+    if (
+      !contentLoaded ||
+      !contentDirty ||
+      (authStatus !== 'admin' && authStatus !== 'owner')
+    ) {
+      return;
+    }
 
     const snapshot = content;
     const timer = window.setTimeout(async () => {
@@ -302,8 +404,13 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
       value={{
         content,
         authStatus,
+        isSignedIn: Boolean(isSignedIn),
         saveStatus,
         signOutUser: handleSignOut,
+        requestAdminAccess,
+        refreshAdminStatus,
+        requestBusy,
+        requestError,
         editMode,
         setEditMode,
         editorOpen,

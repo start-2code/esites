@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
   ImagePlus,
@@ -19,6 +19,7 @@ const TABS: { id: EditorTab; label: string }[] = [
   { id: 'work', label: 'Portfolio' },
   { id: 'process', label: 'Process & FAQs' },
   { id: 'export', label: 'Backup / Reset' },
+  { id: 'adminRequests', label: 'Admin requests' },
 ];
 
 function ImageFieldControl({
@@ -120,9 +121,135 @@ function ImageFieldControl({
   );
 }
 
+function AdminRequestsPanel() {
+  const [requests, setRequests] = useState<
+    { userId: string; email: string; requestedAt: string }[]
+  >([]);
+  const [loading, setLoading] = useState(true);
+  const [processingUserId, setProcessingUserId] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const loadRequests = useCallback(async () => {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const response = await fetch('/api/admin/requests', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        requests?: { userId: string; email: string; requestedAt: string }[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error ?? 'Could not load access requests.');
+      setRequests(payload.requests ?? []);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not load access requests.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
+
+  const reviewRequest = async (userId: string, decision: 'approve' | 'reject') => {
+    setProcessingUserId(userId);
+    setMessage(null);
+    try {
+      const response = await fetch(
+        `/api/admin/requests/${encodeURIComponent(userId)}/review`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decision }),
+        },
+      );
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? 'Could not update the access request.');
+      await loadRequests();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not update the access request.');
+    } finally {
+      setProcessingUserId(null);
+    }
+  };
+
+  return (
+    <section className="space-y-4">
+      <div>
+        <h3 className="font-display text-lg font-bold text-slate-900">Admin access requests</h3>
+        <p className="mt-1 text-sm text-slate-600">
+          Only the original administrator can approve or reject requests.
+        </p>
+      </div>
+
+      {message && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">
+          {message}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="text-sm text-slate-600" role="status">Loading requests…</p>
+      ) : requests.length === 0 ? (
+        <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+          There are no pending requests.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {requests.map((request) => (
+            <li
+              key={request.userId}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"
+            >
+              <div className="min-w-0">
+                <p className="break-all text-sm font-semibold text-slate-900">{request.email}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Requested {new Date(request.requestedAt).toLocaleString()}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={processingUserId !== null}
+                  onClick={() => void reviewRequest(request.userId, 'approve')}
+                  className="min-h-9 rounded-md bg-[#011962] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-60"
+                >
+                  {processingUserId === request.userId ? 'Saving…' : 'Approve'}
+                </button>
+                <button
+                  type="button"
+                  disabled={processingUserId !== null}
+                  onClick={() => void reviewRequest(request.userId, 'reject')}
+                  className="min-h-9 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Reject
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <button
+        type="button"
+        onClick={() => void loadRequests()}
+        disabled={loading}
+        className="text-sm font-semibold text-[#011962] underline disabled:opacity-60"
+      >
+        Refresh requests
+      </button>
+    </section>
+  );
+}
+
 export function SiteEditorDrawer() {
   const {
     content,
+    authStatus,
     saveStatus,
     editMode,
     setEditMode,
@@ -139,6 +266,8 @@ export function SiteEditorDrawer() {
 
   const [jsonImportText, setJsonImportText] = useState('');
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const isOwner = authStatus === 'owner';
+  const visibleTabs = isOwner ? TABS : TABS.filter((tab) => tab.id !== 'adminRequests');
 
   if (!editorOpen) return null;
 
@@ -213,7 +342,7 @@ export function SiteEditorDrawer() {
           </div>
 
           <div className="flex gap-1 overflow-x-auto pb-1" role="tablist">
-            {TABS.map((t) => (
+            {visibleTabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -858,6 +987,8 @@ export function SiteEditorDrawer() {
               </div>
             </div>
           )}
+
+          {editorTab === 'adminRequests' && isOwner && <AdminRequestsPanel />}
         </div>
       </div>
     </div>

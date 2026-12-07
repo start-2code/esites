@@ -43,42 +43,89 @@ app.use(
   })),
 );
 
+interface VerifiedIdentity {
+  userId: string;
+  email: string | null;
+  isOwner: boolean;
+}
+
+function ownerEmails() {
+  return (process.env.SITE_ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+async function getIdentity(req: Request): Promise<VerifiedIdentity | null> {
+  const { userId } = getAuth(req);
+  if (!userId) return null;
+
+  const user = await clerkClient.users.getUser(userId);
+  const primaryEmail = user.emailAddresses.find(
+    (email) => email.id === user.primaryEmailAddressId,
+  );
+  const email =
+    primaryEmail?.verification?.status === 'verified'
+      ? primaryEmail.emailAddress.toLowerCase()
+      : null;
+
+  return {
+    userId,
+    email,
+    isOwner: email !== null && ownerEmails().includes(email),
+  };
+}
+
+async function hasAdminAccess(identity: VerifiedIdentity) {
+  if (identity.isOwner) return true;
+  const result = await pool.query(
+    `SELECT 1
+     FROM site_admin_requests
+     WHERE clerk_user_id = $1 AND status = 'approved'`,
+    [identity.userId],
+  );
+  return result.rows.length > 0;
+}
+
 const requireAdmin: express.RequestHandler = (req, res, next) => {
   void (async () => {
-    const { userId } = getAuth(req);
-    if (!userId) {
+    const identity = await getIdentity(req);
+    if (!identity) {
       res.status(401).json({ error: 'Sign in is required.' });
       return;
     }
-
-    const allowedEmails = (process.env.SITE_ADMIN_EMAILS ?? '')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean);
-
-    if (allowedEmails.length === 0) {
-      res.status(503).json({ error: 'Editor access is not configured.' });
+    if (!identity.email || !(await hasAdminAccess(identity))) {
+      res.status(403).json({ error: 'You are not authorised to edit this site.' });
       return;
     }
-
-    const user = await clerkClient.users.getUser(userId);
-    const primaryEmail = user.emailAddresses.find(
-      (email) => email.id === user.primaryEmailAddressId,
-    );
-    const emailAddress = primaryEmail?.emailAddress.toLowerCase();
-    const isVerified = primaryEmail?.verification?.status === 'verified';
-
-    if (!emailAddress || !isVerified || !allowedEmails.includes(emailAddress)) {
-      res.status(403).json({ error: 'This account is not authorized to edit this website.' });
-      return;
-    }
-
+    res.locals.identity = identity;
     next();
   })().catch(() => {
     if (!res.headersSent) {
       res.status(502).json({ error: 'Could not verify editor access.' });
     }
   });
+};
+
+const requireOwner: express.RequestHandler = (req, res, next) => {
+  void getIdentity(req)
+    .then((identity) => {
+      if (!identity) {
+        res.status(401).json({ error: 'Sign in is required.' });
+        return;
+      }
+      if (!identity.email || !identity.isOwner) {
+        res.status(403).json({ error: 'Only the original admin can review access requests.' });
+        return;
+      }
+      res.locals.identity = identity;
+      next();
+    })
+    .catch(() => {
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'Could not verify administrator access.' });
+      }
+    });
 };
 
 app.get('/api/site-content', async (_req, res) => {
@@ -96,9 +143,145 @@ app.get('/api/site-content', async (_req, res) => {
   }
 });
 
-app.get('/api/admin/status', requireAdmin, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({ isAdmin: true });
+app.get('/api/admin/status', (req, res) => {
+  void (async () => {
+    const identity = await getIdentity(req);
+    if (!identity) {
+      res.status(401).json({ error: 'Sign in is required.' });
+      return;
+    }
+
+    let role: 'owner' | 'admin' | 'pending' | 'rejected' | 'none' = 'none';
+    if (identity.email) {
+      if (identity.isOwner) {
+        role = 'owner';
+      } else {
+        const result = await pool.query<{ status: 'approved' | 'pending' | 'rejected' }>(
+          'SELECT status FROM site_admin_requests WHERE clerk_user_id = $1',
+          [identity.userId],
+        );
+        const status = result.rows[0]?.status;
+        role =
+          status === 'approved'
+            ? 'admin'
+            : status === 'pending' || status === 'rejected'
+              ? status
+              : 'none';
+      }
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ role, verifiedEmailRequired: !identity.email });
+  })().catch(() => {
+    if (!res.headersSent) {
+      res.status(503).json({ error: 'Could not check editor access.' });
+    }
+  });
+});
+
+app.post('/api/admin-requests', (req, res) => {
+  void (async () => {
+    const identity = await getIdentity(req);
+    if (!identity) {
+      res.status(401).json({ error: 'Sign in is required.' });
+      return;
+    }
+    if (!identity.email) {
+      res.status(403).json({ error: 'A verified email address is required to request access.' });
+      return;
+    }
+    if (await hasAdminAccess(identity)) {
+      res.status(409).json({ role: identity.isOwner ? 'owner' : 'admin' });
+      return;
+    }
+
+    const inserted = await pool.query(
+      `INSERT INTO site_admin_requests
+         (clerk_user_id, email, status, requested_at, reviewed_at, reviewed_by)
+       VALUES ($1, $2, 'pending', now(), NULL, NULL)
+       ON CONFLICT (clerk_user_id)
+       DO UPDATE SET
+         email = EXCLUDED.email,
+         status = 'pending',
+         requested_at = now(),
+         reviewed_at = NULL,
+         reviewed_by = NULL
+       WHERE site_admin_requests.status = 'rejected'
+       RETURNING status`,
+      [identity.userId, identity.email],
+    );
+
+    if (inserted.rows.length > 0) {
+      res.status(201).json({ role: 'pending' });
+      return;
+    }
+
+    const existing = await pool.query<{ status: 'approved' | 'pending' | 'rejected' }>(
+      'SELECT status FROM site_admin_requests WHERE clerk_user_id = $1',
+      [identity.userId],
+    );
+    const status = existing.rows[0]?.status;
+    if (status === 'pending') {
+      res.json({ role: 'pending' });
+      return;
+    }
+    res.status(409).json({ role: status === 'approved' ? 'admin' : 'none' });
+  })().catch(() => {
+    if (!res.headersSent) {
+      res.status(503).json({ error: 'Could not submit the access request.' });
+    }
+  });
+});
+
+app.get('/api/admin/requests', requireOwner, async (_req, res) => {
+  try {
+    const result = await pool.query<{
+      clerk_user_id: string;
+      email: string;
+      requested_at: Date;
+    }>(
+      `SELECT clerk_user_id, email, requested_at
+       FROM site_admin_requests
+       WHERE status = 'pending'
+       ORDER BY requested_at ASC`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      requests: result.rows.map((row) => ({
+        userId: row.clerk_user_id,
+        email: row.email,
+        requestedAt: row.requested_at,
+      })),
+    });
+  } catch {
+    res.status(503).json({ error: 'Could not load access requests.' });
+  }
+});
+
+app.post('/api/admin/requests/:userId/review', requireOwner, async (req, res) => {
+  const decision = req.body?.decision;
+  if (decision !== 'approve' && decision !== 'reject') {
+    res.status(400).json({ error: 'Choose approve or reject.' });
+    return;
+  }
+
+  const identity = res.locals.identity as VerifiedIdentity;
+  try {
+    const result = await pool.query<{ status: string }>(
+      `UPDATE site_admin_requests
+       SET status = $1, reviewed_at = now(), reviewed_by = $2
+       WHERE clerk_user_id = $3 AND status = 'pending'
+       RETURNING status`,
+      [decision === 'approve' ? 'approved' : 'rejected', identity.userId, req.params.userId],
+    );
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: 'This pending request was not found.' });
+      return;
+    }
+    res.json({ status: result.rows[0].status });
+  } catch {
+    res.status(503).json({ error: 'Could not update the access request.' });
+  }
 });
 
 app.put('/api/site-content', requireAdmin, async (req, res) => {

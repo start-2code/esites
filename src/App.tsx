@@ -128,8 +128,102 @@ function EsitesLanding() {
 function HomeRoute() {
   return (
     <SiteContentProvider>
-      <EsitesLanding />
+      <HomeContentRoute />
     </SiteContentProvider>
+  );
+}
+
+function HomeContentRoute() {
+  const {
+    authStatus,
+    isSignedIn,
+    requestAdminAccess,
+    refreshAdminStatus,
+    requestBusy,
+    requestError,
+    signOutUser,
+  } = useSiteContent();
+
+  if (!isSignedIn || authStatus === 'signed-out' || authStatus === 'owner' || authStatus === 'admin') {
+    return <EsitesLanding />;
+  }
+
+  if (authStatus === 'loading') {
+    return (
+      <main className="flex min-h-[100dvh] items-center justify-center bg-[#F8F9FB] px-4">
+        <p className="text-sm text-slate-600" role="status">
+          Checking editor access…
+        </p>
+      </main>
+    );
+  }
+
+  const isPending = authStatus === 'pending';
+  const isRejected = authStatus === 'rejected';
+  const hasRequestButton = authStatus === 'none' || isRejected;
+
+  return (
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[#F8F9FB] px-4 py-12">
+      <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
+        <a href="/" className="inline-flex items-center gap-3" aria-label="Return to esites.co.uk">
+          <img src="/logo.svg" alt="" className="h-10 w-auto" />
+          <span className="font-display text-sm font-semibold text-slate-700">Site editor</span>
+        </a>
+
+        <p className="mt-8 text-xs font-semibold uppercase tracking-[0.14em] text-[#011962]">
+          Account access
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-bold text-slate-950">
+          {isPending ? 'Request pending' : isRejected ? 'Request not approved' : 'Not authorised'}
+        </h1>
+        <p className="mt-3 text-sm leading-6 text-slate-600">
+          {isPending
+            ? 'Your request has been sent to the original administrator. You will be able to edit once it is approved.'
+            : isRejected
+              ? 'Your previous request was not approved. You can submit a new request for the original administrator to review.'
+              : authStatus === 'error'
+                ? 'We could not confirm your editor access. Please try again later or sign out and sign in again.'
+                : 'You are signed in, but this account is not authorised to edit this site.'}
+        </p>
+
+        {requestError && (
+          <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+            {requestError}
+          </p>
+        )}
+
+        {hasRequestButton && (
+          <button
+            type="button"
+            onClick={() => void requestAdminAccess()}
+            disabled={requestBusy}
+            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg bg-[#011962] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {requestBusy ? 'Sending request…' : isRejected ? 'Request access again' : 'Request admin access'}
+          </button>
+        )}
+
+        {isPending && (
+          <button
+            type="button"
+            onClick={() => void refreshAdminStatus()}
+            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Check request status
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={signOutUser}
+          className={`${
+            hasRequestButton || isPending ? 'ml-3' : 'mt-7'
+          } inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50`}
+        >
+          Sign out
+        </button>
+      </section>
+    </main>
   );
 }
 

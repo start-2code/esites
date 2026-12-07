@@ -245,10 +245,10 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
               )}
             </button>
 
-            {(authStatus === 'admin' || authStatus === 'signed-out') && (
+            {(authStatus === 'owner' || authStatus === 'admin' || authStatus === 'signed-out') && (
               <button
                 type="button"
-                onClick={() => setEditMode(authStatus === 'admin' ? !editMode : true)}
+                onClick={() => setEditMode(authStatus === 'admin' || authStatus === 'owner' ? !editMode : true)}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   editMode
                     ? 'border-[#011962] bg-[#011962]/10 text-[#011962]'
@@ -256,7 +256,7 @@ export function HeroSection({ onSelectProject }: HeroSectionProps) {
                 }`}
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                {authStatus === 'admin'
+                {authStatus === 'admin' || authStatus === 'owner'
                   ? editMode
                     ? 'Editing active'
                     : 'Edit text & images'

@@ -747,17 +747,19 @@ export function WorkProcessFaqContact({
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            {(authStatus === 'admin' || authStatus === 'signed-out') && (
+            {(authStatus === 'owner' || authStatus === 'admin' || authStatus === 'signed-out') && (
               <button
                 type="button"
                 onClick={() => {
-                  setEditMode(authStatus === 'admin' ? !editMode : true);
-                  if (authStatus === 'admin') setEditorOpen(true);
+                  setEditMode(authStatus === 'admin' || authStatus === 'owner' ? !editMode : true);
+                  if (authStatus === 'admin' || authStatus === 'owner') setEditorOpen(true);
                 }}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A] transition-colors hover:border-[#011962] hover:text-[#011962] whitespace-nowrap shrink-0"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                {authStatus === 'admin' ? 'Customize text & images' : 'Sign in to edit'}
+                {authStatus === 'admin' || authStatus === 'owner'
+                  ? 'Customize text & images'
+                  : 'Sign in to edit'}
               </button>
             )}
             <p className="text-xs text-[#475569]">
