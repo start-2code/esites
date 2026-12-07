@@ -161,7 +161,7 @@ export function EditableMedia({
 }: EditableMediaProps) {
   const { editMode } = useSiteContent();
   const [imgError, setImgError] = useState(false);
-  const [loadedSrc, setLoadedSrc] = useState(src);
+  const [loadedSrc, setLoadedSrc] = useState('');
   const activeSrcRef = useRef(src);
   const [panelOpen, setPanelOpen] = useState(false);
   const [urlInput, setUrlInput] = useState(src);
@@ -194,6 +194,7 @@ export function EditableMedia({
   };
 
   const showFallback = !src || imgError;
+  const showLoadingShimmer = !editMode && Boolean(src) && !imgError && loadedSrc !== src;
 
   return (
     <div className={`relative overflow-hidden ${aspectClass} ${className}`}>
@@ -205,24 +206,27 @@ export function EditableMedia({
           </div>
         )
       ) : (
-        <img
-          key={src}
-          src={src}
-          alt={alt}
-          referrerPolicy="no-referrer"
-          loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
-          fetchPriority={priority ? 'high' : 'auto'}
-          onLoad={() => {
-            if (activeSrcRef.current === src) setLoadedSrc(src);
-          }}
-          onError={() => {
-            if (activeSrcRef.current === src) setImgError(true);
-          }}
-          className={`h-full w-full object-cover ${
-            loadedSrc === src ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        <>
+          {showLoadingShimmer && <div className="media-loading-shimmer absolute inset-0" aria-hidden="true" />}
+          <img
+            key={src}
+            src={src}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : 'auto'}
+            onLoad={() => {
+              if (activeSrcRef.current === src) setLoadedSrc(src);
+            }}
+            onError={() => {
+              if (activeSrcRef.current === src) setImgError(true);
+            }}
+            className={`relative z-10 h-full w-full object-cover transition-opacity duration-200 ${
+              loadedSrc === src ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </>
       )}
 
       {editMode && (

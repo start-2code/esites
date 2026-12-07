@@ -28,6 +28,26 @@
   }
 }
 
+@keyframes media-loading-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.media-loading-shimmer {
+  overflow: hidden;
+  background: linear-gradient(110deg, #e9edf3 8%, #f7f8fa 24%, #e9edf3 40%);
+}
+
+.media-loading-shimmer::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 70%), transparent);
+  content: '';
+  transform: translateX(-100%);
+  animation: media-loading-shimmer 1.25s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
